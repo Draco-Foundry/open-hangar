@@ -910,6 +910,8 @@ test('unobtainable: every ship the lists give no price and no flight status is j
     '600i Executive Edition', // sold in the store in windows
     'Constellation Mk V Centaurus', // concept sold in windows
     'Skylark', // the flight-ready Skylark has this name too
+    'Argo ATLS IKTI', // in the pledge store ($50, 2026-11-30); kept
+    'Hyun', // Gatac's new ship, in the pledge store ($220, 2026-11-30); kept
   ]);
   const left = bundled
     .filter((s) => s.msrp == null && s.status == null && !unobtainable(s.name) && !keep.has(s.name))
