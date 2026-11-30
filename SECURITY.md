@@ -39,3 +39,15 @@ need someone's unlocked computer or an already-compromised browser.
 
 Open Hangar is a small fan project with no bug bounty, but every report is read and
 appreciated.
+
+## Checking a Download
+
+Each GitHub Release lists a `SHA256SUMS` file and carries a signed build provenance
+record for its zips, made by `.github/workflows/release.yml` from the release tag. To
+check that a zip you downloaded is the one that workflow built from this repo:
+
+```
+gh attestation verify open-hangar-chrome-<version>.zip -R Draco-Foundry/open-hangar
+```
+
+Releases from before this record started (0.5.12 and older) have only `SHA256SUMS`.
