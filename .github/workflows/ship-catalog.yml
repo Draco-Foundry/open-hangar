@@ -47,7 +47,7 @@ jobs:
         run: |
           node scripts/catalog-diff.mjs "$RUNNER_TEMP/catalog-before.json" src/data/ship-catalog.json --removed-count \
             > "$RUNNER_TEMP/catalog-diff.md" 2> "$RUNNER_TEMP/removed-count"
-          cat "$RUNNER_TEMP/catalog-diff.md" | tee -a "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/catalog-diff.md"
           echo "removed=$(cat "$RUNNER_TEMP/removed-count")" >> "$GITHUB_OUTPUT"
       - name: Test with the new catalog
         run: npm test
