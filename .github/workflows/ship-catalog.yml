@@ -10,6 +10,14 @@ name: Ship catalog
 # auto-merge. Only a PR that touches nothing but the catalog file is auto-merged.
 # Needs Settings → Actions → General → "Allow GitHub Actions to create and approve
 # pull requests". Without it the branch is still pushed and the run says so.
+#
+# The PR says what players would see change (scripts/catalog-diff.mjs: ships removed,
+# renamed, added, price and flight status moves). A refresh that removes a ship name
+# doesn't merge by itself: hangars holding that name would lose its price and stats,
+# so a person looks first. A run that stops (a failed test wants a new row judged, the
+# wiki is down) or holds opens or updates one issue, "Ship catalog refresh needs a
+# look", instead of failing where nobody sees it (two runs failed unseen in November
+# 2026 and the catalog stood still for three weeks).
 
 on:
   schedule:
@@ -20,6 +28,7 @@ permissions:
   contents: write
   pull-requests: write
   actions: write # to start CI on the branch
+  issues: write # the "needs a look" issue
 
 jobs:
   refresh:
@@ -31,12 +40,22 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      - run: cp src/data/ship-catalog.json "$RUNNER_TEMP/catalog-before.json"
       - run: node scripts/update-ship-catalog.mjs
+      - name: What players would see change
+        id: diff
+        run: |
+          node scripts/catalog-diff.mjs "$RUNNER_TEMP/catalog-before.json" src/data/ship-catalog.json --removed-count \
+            > "$RUNNER_TEMP/catalog-diff.md" 2> "$RUNNER_TEMP/removed-count"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/catalog-diff.md"
+          echo "removed=$(cat "$RUNNER_TEMP/removed-count")" >> "$GITHUB_OUTPUT"
       - name: Test with the new catalog
         run: npm test
       - name: Open a PR if changed
+        id: pr
         env:
           GH_TOKEN: ${{ github.token }}
+          REMOVED: ${{ steps.diff.outputs.removed }}
         run: |
           if git diff --quiet -- src/data/ship-catalog.json; then
             echo "No changes."; exit 0
@@ -48,9 +67,25 @@ jobs:
           git commit -m "chore(data): weekly ship catalog refresh"
           git push --force origin bot/ship-catalog
           if ! gh pr view bot/ship-catalog --json state -q .state 2>/dev/null | grep -q OPEN; then
-            RUN="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-            gh pr create --base main --head bot/ship-catalog               --title "chore(data): weekly ship catalog refresh"               --body "Ship prices and stats from star-citizen.wiki. The tests passed with this catalog in the [refresh run]($RUN). Merges by itself once CI passes."               || { echo "::warning::Couldn't open the PR (allow Actions to create PRs in Settings → Actions → General). The branch bot/ship-catalog is pushed: open the PR by hand."; exit 0; }
+            gh pr create --base main --head bot/ship-catalog \
+              --title "chore(data): weekly ship catalog refresh" --body "Opening…" \
+              || { echo "::warning::Couldn't open the PR (allow Actions to create PRs in Settings → Actions → General). The branch bot/ship-catalog is pushed: open the PR by hand."; exit 0; }
           fi
+          RUN="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          REMOVED="${REMOVED:-0}"
+          if [ "$REMOVED" -gt 0 ]; then
+            HOW="**Held for a look:** $REMOVED ship name(s) are no longer in the wiki's lists, so hangars holding them would lose their price and stats. Check them, then merge by hand (or fix the names first)."
+          else
+            HOW="Merges by itself once CI passes."
+          fi
+          {
+            echo "Ship prices and stats from star-citizen.wiki. The tests passed with this catalog in the [refresh run]($RUN). $HOW"
+            echo
+            echo "### What players would see change"
+            echo
+            cat "$RUNNER_TEMP/catalog-diff.md"
+          } > "$RUNNER_TEMP/pr-body.md"
+          gh pr edit bot/ship-catalog --body-file "$RUNNER_TEMP/pr-body.md"
           # Guard: only data may merge by itself.
           files=$(gh pr diff bot/ship-catalog --name-only)
           if [ "$files" != "src/data/ship-catalog.json" ]; then
@@ -58,4 +93,30 @@ jobs:
             exit 0
           fi
           gh workflow run ci.yml --ref bot/ship-catalog
+          if [ "$REMOVED" -gt 0 ]; then
+            echo "::warning::$REMOVED ship name(s) left the catalog: the PR waits for a person (see its description)."
+            gh pr merge bot/ship-catalog --disable-auto 2>/dev/null || true # an earlier week's auto-merge
+            echo "held=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           gh pr merge bot/ship-catalog --auto --squash
+      # One open issue for a run that stopped or held, updated by each later run, so a
+      # stuck catalog is seen. It names no player data: the catalog is public wiki data.
+      - name: Say so when the refresh needs a look
+        if: failure() || steps.pr.outputs.held == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HELD: ${{ steps.pr.outputs.held }}
+        run: |
+          RUN="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          TITLE="Ship catalog refresh needs a look"
+          if [ "$HELD" = true ]; then
+            WHY="The refresh removes ship names, so its PR (bot/ship-catalog) waits for a person: check the names it lists, then merge it by hand."
+          else
+            WHY="The refresh stopped. The run's failed step says why: often a test asking for a new ship row to be judged (test/popup-wishlist.test.js, unobtainable), or the wiki not answering. Until it's fixed the catalog stays as it is."
+          fi
+          BODY="$WHY
+
+          Run: $RUN"
+          N=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number -q '.[0].number')
+          if [ -n "$N" ]; then gh issue comment "$N" --body "$BODY"; else gh issue create --title "$TITLE" --body "$BODY"; fi
