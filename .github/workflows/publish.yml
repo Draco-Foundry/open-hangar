@@ -143,6 +143,20 @@ jobs:
           else
             echo "::error::$REF has no scripts/check-store-build.mjs, so its zips can't be checked"; exit 1
           fi
+      # docs/AMO-SOURCE.md promises Firefox reviewers that the attached source (this
+      # commit's git archive) rebuilds dist/firefox file for file. Check that promise
+      # here, so a build that stopped reproducing fails before upload, not in review.
+      - name: The source zip rebuilds the Firefox package
+        if: env.STORE == 'all' || env.STORE == 'firefox'
+        run: |
+          SRC="$RUNNER_TEMP/amo-source"
+          mkdir -p "$SRC"
+          git archive HEAD | tar -x -C "$SRC"
+          (cd "$SRC" && npm ci --no-audit --no-fund && npm run build)
+          if ! diff -r dist/firefox "$SRC/dist/firefox"; then
+            echo "::error::The source zip doesn't rebuild dist/firefox (docs/AMO-SOURCE.md)"; exit 1
+          fi
+          echo "Source zip rebuilds dist/firefox file for file"
       # Last before the uploads, so CI on the release commit runs alongside the
       # checks above instead of before them. Polls until it passes (or fails).
       - name: Wait for CI on this commit to pass
