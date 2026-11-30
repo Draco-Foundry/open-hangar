@@ -223,13 +223,25 @@
     const s = String(text || '')
       .replace(RULES.dates.label, '')
       .trim();
+    let year;
+    let month;
+    let day;
     let m = s.match(RULES.dates.iso); // already ISO
-    if (m) return `${m.groups.year}-${m.groups.month}-${m.groups.day}`;
-    m = s.match(RULES.dates.named);
-    if (!m) return null;
-    const month = RULES.dates.months.indexOf(m.groups.month.toLowerCase()) + 1;
-    const day = Number(m.groups.day);
-    if (!month || day < 1 || day > 31) return null;
+    if (m) {
+      year = Number(m.groups.year);
+      month = Number(m.groups.month);
+      day = Number(m.groups.day);
+    } else {
+      m = s.match(RULES.dates.named);
+      if (!m) return null;
+      year = Number(m.groups.year);
+      month = RULES.dates.months.indexOf(m.groups.month.toLowerCase()) + 1;
+      day = Number(m.groups.day);
+    }
+    // Only a day the calendar has: "February 31" or "2020-13-45" is null, never a date
+    // that sorts and groups wrongly (test/parser-fuzz.test.js found both).
+    const t = new Date(Date.UTC(year, month - 1, day));
+    if (!month || t.getUTCMonth() !== month - 1 || t.getUTCDate() !== day) return null;
     return `${m.groups.year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   };
 
@@ -320,7 +332,13 @@
       if (seen.has(card)) continue; // guard against shared-ancestor double counts
       seen.add(card);
 
-      const val = (selector) => card.querySelector(selector)?.value?.trim() ?? null;
+      // An input's value is text, but `.value` on another element can be a number (an
+      // <li>'s) or missing, so only text counts: anything else reads as nothing, not a
+      // crash that ends the scan (test/parser-fuzz.test.js found it).
+      const val = (selector) => {
+        const v = card.querySelector(selector)?.value;
+        return typeof v === 'string' ? v.trim() : null;
+      };
       const name = val(RULES.hangar.name) || '';
       const rawValue = val(RULES.hangar.value); // "$35.00 USD"
       // A value with no digits in it means RSI showed none: no price (null), never
