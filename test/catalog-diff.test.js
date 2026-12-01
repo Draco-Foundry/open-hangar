@@ -50,6 +50,36 @@ test('a slug moved under the same name changes nothing; a display row is not a s
   assert.deepEqual(catalogDiff(before, after), { md: '', removed: [] });
 });
 
+// The 2026-11-30 refresh (#954): the Hammerhead's new row came with other numbers.
+test('fleet stat moves get a list, one line per ship', async () => {
+  const { catalogDiff } = await lib();
+  const stats = (slug, name, crew, cargo, size = 'Large') => ({
+    ...ship(slug, name, 725),
+    size,
+    crew,
+    cargo,
+    career: 'Combat',
+    role: 'Heavy Gunship',
+  });
+  const before = {
+    list: [stats('aegs-hammerhead', 'Hammerhead', 11, 40), stats('l', 'Liberator', 2, 0)],
+  };
+  const after = {
+    list: [
+      stats('aegs-hammerhead-gs', 'Hammerhead', 8, 64),
+      stats('l', 'Liberator', 3, null, 'Capital'),
+    ],
+  };
+  const { md, removed } = catalogDiff(before, after);
+  assert.deepEqual(removed, []);
+  assert.equal(
+    md,
+    '**Stats changed (2)**\n' +
+      '- Hammerhead: crew 11 → 8, cargo 40 → 64\n' +
+      '- Liberator: size Large → Capital, crew 2 → 3, cargo 0 → none',
+  );
+});
+
 test('a long list stops at 50 and says how many more', async () => {
   const { catalogDiff } = await lib();
   const after = { list: Array.from({ length: 60 }, (_, i) => ship(`s${i}`, `Ship ${i}`, 10)) };
