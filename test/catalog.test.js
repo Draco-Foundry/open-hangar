@@ -56,6 +56,92 @@ test('mergeCatalogs adds concept ships and fills gaps, but no flight-ready dupes
   assert.equal(list[0].msrp, null); // input untouched
 });
 
+test('the ship-list script: storeName drops the game files\' "HM6" (RSI says Ballista)', async () => {
+  const { storeName } = await import('../scripts/update-ship-catalog.mjs');
+  const hm6 = { name: 'HM6 Ballista Snowblind', lname: 'hm6 ballista snowblind', slug: 's' };
+  assert.deepEqual(storeName(hm6), {
+    name: 'Ballista Snowblind',
+    lname: 'ballista snowblind',
+    slug: 's',
+  });
+  const cutlass = { name: 'Cutlass Black', lname: 'cutlass black', slug: 'c' };
+  assert.equal(storeName(cutlass), cutlass);
+});
+
+// The two ships the 2026-11-30 refresh would have dropped (#954): their own classes left
+// the game-file list, and RSI's Ship Matrix still lists them under its own spelling.
+test('the ship-list script: keepMatrixShips keeps a ship only the Ship Matrix still lists', async () => {
+  const { keepMatrixShips } = await import('../scripts/update-ship-catalog.mjs');
+  const row = (name, slug, msrp, mfr, status = 'flight-ready') => ({
+    name,
+    lname: name.toLowerCase(),
+    slug,
+    msrp,
+    status,
+    mfr,
+  });
+  const RSI = 'Roberts Space Industries';
+  const AEGIS = 'Aegis Dynamics';
+  const prev = [
+    row('Constellation Mk IV Phoenix Emerald', 'rsi-constellation-phoenix-emerald', 350, RSI),
+    row('Hammerhead 2949 Best In Show Edition', 'aegs-hammerhead-showdown', 725, AEGIS),
+    row('Hammerhead', 'aegs-hammerhead', 725, AEGIS),
+  ];
+  const merged = [row('Hammerhead', 'aegs-hammerhead-gs', 725, AEGIS)];
+  const matrix = [
+    row('Constellation Phoenix Emerald', 'constellation-phoenix-emerald', 350, RSI),
+    row('Hammerhead Best In Show Edition 2949', 'hammerhead-best-in-show-edition-2949', 750, AEGIS),
+    row('Hammerhead', 'hammerhead', 725, AEGIS),
+  ];
+  const out = keepMatrixShips(prev, merged, matrix);
+  assert.deepEqual(
+    out.map((v) => [v.name, v.slug, v.msrp]),
+    [
+      ['Hammerhead', 'aegs-hammerhead-gs', 725], // still listed: as the refresh has it
+      ['Constellation Mk IV Phoenix Emerald', 'rsi-constellation-phoenix-emerald', 350],
+      ['Hammerhead 2949 Best In Show Edition', 'aegs-hammerhead-showdown', 750], // matrix price
+    ],
+  );
+  assert.equal(merged.length, 1); // input untouched
+
+  // Gone from the matrix too: gone (the weekly PR then waits for a person).
+  assert.equal(keepMatrixShips(prev, merged, [matrix[2]]).length, 1);
+});
+
+test('the ship-list script: keepMatrixShips never takes one ship for another', async () => {
+  const { keepMatrixShips } = await import('../scripts/update-ship-catalog.mjs');
+  const row = (name, msrp, status = 'flight-ready') => ({
+    name,
+    lname: name.toLowerCase(),
+    slug: name.toLowerCase().replace(/\s+/g, '-'),
+    msrp,
+    status,
+    mfr: 'Maker',
+  });
+  const kept = (prev, matrix) => keepMatrixShips([prev], [], matrix).map((v) => v.name);
+  // A mark more on our side counts only at the same price, and never against another mark.
+  assert.deepEqual(kept(row('Comet Mk II', 90), [row('Comet', 60)]), []);
+  assert.deepEqual(kept(row('Comet Mk II', 90), [row('Comet Mk I', 90)]), []);
+  assert.deepEqual(kept(row('Comet Mk II', 90), [row('Comet', 90)]), ['Comet Mk II']);
+  // Other words differ: not the same ship.
+  assert.deepEqual(kept(row('Comet Rescue', 90), [row('Comet', 90)]), []);
+  // Two rows could be it: neither is picked.
+  assert.deepEqual(
+    kept(row('Comet 2950 Edition', 90), [
+      row('Comet Edition 2950', 90),
+      row('Edition Comet 2950', 90),
+    ]),
+    [],
+  );
+  // Only flight-ready matrix rows; a concept is already in the list by itself.
+  assert.deepEqual(
+    kept(row('Comet Edition 2950', 90), [row('Comet 2950 Edition', 90, 'in-concept')]),
+    [],
+  );
+  // The maker in front and accents don't matter.
+  assert.deepEqual(kept(row('Comet Kaiju', 90), [row('Maker Comet Kaijū', 90)]), ['Comet Kaiju']);
+});
+
 test('collectionStats: insurance mix, gift/melt split, makers owned of total', () => {
   const cat = [
     { lname: 'carrack', name: 'Carrack', mfr: 'Anvil Aerospace', msrp: 600 },
