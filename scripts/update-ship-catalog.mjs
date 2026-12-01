@@ -51,27 +51,107 @@ async function fetchAllPages(endpoint, fetchFn, pause) {
   return list;
 }
 
+// The game files put Anvil's "HM6" code in front of its ground vehicles ("HM6 Ballista",
+// since November 2026). RSI's store, its Ship Matrix and pilots' hangars say "Ballista",
+// and so do the approved ship names on openhangar.space, so the list keeps RSI's name.
+// The class name (anvl_ballista) still ties the row to the game files. Pure.
+export function storeName(v) {
+  const name = v.name.replace(/^HM6\s+/i, '');
+  return name === v.name ? v : { ...v, name, lname: name.toLowerCase() };
+}
+
+// A ship name's words, without accents, punctuation or the maker in front ("Anvil
+// Ballista Snowblind" → ballista snowblind).
+function nameWords(name, mfr) {
+  const words = String(name)
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  const maker = String(mfr || '')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  const makerWords = new Set([...maker, maker.map((w) => w[0]).join('')]);
+  while (words.length > 1 && makerWords.has(words[0])) words.shift();
+  return words;
+}
+
+// The same words in any order.
+function sameWords(a, b) {
+  const x = [...a].sort();
+  const y = [...b].sort();
+  return x.length === y.length && x.every((w, i) => w === y[i]);
+}
+const MARK = /^(i|ii|iii|iv|v|vi|vii|viii|ix|x|\d+)$/;
+
+// Is the matrix row `m` the catalog row `v` under another spelling? The same words in any
+// order ("Hammerhead Best In Show Edition 2949" is "Hammerhead 2949 Best In Show
+// Edition"), or only a mark more on our side ("Constellation Phoenix Emerald" is the
+// "Constellation Mk IV Phoenix Emerald") when the matrix name has no mark and the price is
+// the same, so a Mk I is never taken for a Mk II.
+function sameShip(v, m) {
+  const ours = nameWords(v.name || v.lname, v.mfr);
+  const theirs = nameWords(m.name || m.lname, m.mfr);
+  if (sameWords(ours, theirs)) return true;
+  if (theirs.includes('mk') || v.msrp == null || v.msrp !== m.msrp) return false;
+  const at = ours.indexOf('mk');
+  if (at < 0 || !MARK.test(ours[at + 1] || '')) return false;
+  return sameWords([...ours.slice(0, at), ...ours.slice(at + 2)], theirs);
+}
+
+// A ship the game-file list stops carrying while RSI's Ship Matrix still lists it as
+// flight-ready under its own spelling (the Constellation Mk IV Phoenix Emerald and the
+// Hammerhead 2949 Best In Show Edition, November 2026: their own classes left the game
+// data). OH.mergeCatalogs drops flight-ready matrix rows it can't match by slug or name,
+// since a flight-ready ship is usually in the game files under a slightly different name,
+// so the ship would vanish and hangars holding it would lose its price and stats. Keep
+// last week's row (`prev`, its name as hangars match it) with the matrix's price and
+// status. Only a match to exactly one matrix row counts. A ship the matrix drops too
+// still goes, and the weekly PR then waits for a person (.github/workflows/ship-catalog.yml).
+// Pure: returns the merged list with the kept rows added.
+export function keepMatrixShips(prev, merged, matrix) {
+  const slugs = new Set(merged.map((v) => v.slug));
+  const names = new Set(merged.map((v) => v.lname));
+  const loose = (matrix || []).filter(
+    (m) => m.status === 'flight-ready' && !slugs.has(m.slug) && !names.has(m.lname),
+  );
+  const kept = [];
+  for (const v of prev || []) {
+    if (!v?.lname || names.has(v.lname) || slugs.has(v.slug)) continue;
+    const hits = loose.filter((m) => sameShip(v, m));
+    if (hits.length !== 1) continue;
+    const [m] = hits;
+    kept.push({ ...v, msrp: m.msrp ?? v.msrp, status: m.status ?? v.status });
+  }
+  return [...merged, ...kept];
+}
+
 // The whole ship list, slimmed. `vehicles` is what's in the game files
 // (flight-ready ships, ground vehicles); `shipmatrix` is RSI's ship matrix, which
 // adds concept ships (Pioneer, Odyssey, …) and fills prices/status the first list
-// lacks. Both halves or nothing (OH.mergeCatalogs merges them).
+// lacks. Both halves or nothing (OH.mergeCatalogs merges them). `prev` is last week's
+// list, for the ships keepMatrixShips keeps.
 export async function fetchShipCatalog(
   fetchFn = globalThis.fetch,
   pause = () => new Promise((r) => setTimeout(r, 1000)),
+  prev = [],
 ) {
-  const list = await fetchAllPages('vehicles', fetchFn, pause);
+  const list = (await fetchAllPages('vehicles', fetchFn, pause)).map(storeName);
   const matrix = await fetchAllPages('shipmatrix/vehicles', fetchFn, pause);
-  return OH.mergeCatalogs(list, matrix);
+  return keepMatrixShips(prev, OH.mergeCatalogs(list, matrix), matrix);
 }
 
 async function main() {
-  const list = await fetchShipCatalog();
+  const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : null;
+  const list = await fetchShipCatalog(undefined, undefined, prev?.list);
   if (list.length < 200) {
     console.error(`Only ${list.length} vehicles came back; not overwriting the snapshot.`);
     process.exit(1);
   }
   list.sort((a, b) => a.slug.localeCompare(b.slug));
-  const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : null;
   const same = prev && JSON.stringify(prev.list) === JSON.stringify(list);
   if (same) {
     console.log(`No changes (${list.length} vehicles).`);
