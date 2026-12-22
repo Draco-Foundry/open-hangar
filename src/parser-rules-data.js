@@ -87,6 +87,7 @@
             'path',
             'pageSize',
             'marker',
+            'list',
             'id',
             'card',
             'cardHas',
@@ -119,6 +120,11 @@
               description:
                 'In a signed-in page that parsed to nothing, this means RSI changed the markup (not an empty hangar).',
               $ref: '#/$defs/pattern',
+            },
+            list: {
+              description:
+                "The list's own frame, around the cards. A page 1 with no cards is an empty hangar only when this is there with nothing in it; without it the page isn't the list (an error or challenge page).",
+              $ref: '#/$defs/selector',
             },
             id: { description: 'The pledge id input: one per card.', $ref: '#/$defs/selector' },
             card: { description: 'A pledge card.', $ref: '#/$defs/selector' },
@@ -211,6 +217,7 @@
             'path',
             'pageSize',
             'empty',
+            'list',
             'card',
             'name',
             'cells',
@@ -234,6 +241,11 @@
             empty: {
               description: "RSI's sentence for an account with no buy-backs.",
               $ref: '#/$defs/pattern',
+            },
+            list: {
+              description:
+                "The list's own frame, around the cards. A page 1 with no cards and without `empty` is an empty list only when this is there with nothing in it.",
+              $ref: '#/$defs/selector',
             },
             card: { description: 'A buy-back card.', $ref: '#/$defs/selector' },
             name: { description: 'Its name.', $ref: '#/$defs/selector' },
@@ -1262,6 +1274,7 @@
         path: '/en/account/pledges',
         pageSize: 10,
         marker: { source: 'js-pledge-id', flags: '' },
+        list: 'ul.list-items',
         id: '.js-pledge-id',
         card: '.row',
         cardHas: '.js-pledge-name',
@@ -1290,6 +1303,7 @@
         path: '/en/account/buy-back-pledges',
         pageSize: 100,
         empty: { source: 'no pledges available', flags: 'i' },
+        list: 'ul.pledges',
         card: 'article',
         name: 'h1',
         cells: 'dd',

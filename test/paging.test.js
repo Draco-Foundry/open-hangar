@@ -467,3 +467,123 @@ for (const id of ['hangar', 'buybacks']) {
     }
   }
 }
+
+// --- Page 1 with no cards: an empty list, or a page that isn't the list -------------
+// A list is empty only on RSI's own sign of it: the buy-back list's sentence, or the
+// list's frame (as on the saved pages) there with nothing in it and no pager linking
+// more pages. Any other page 1 with no cards (an error or challenge page, a page sent
+// without its list, a list rendered empty under a pager that says 3 pages) is an error:
+// nothing saved over the previous scan, nothing filed as gone, no buy-back details
+// pruned, for the Scan button and Auto Scan Daily.
+const noPager = (html) => html.replace(/<div class="pager[\s\S]*<\/body>/, '</body>');
+const frame = { hangar: 'ul class="list-items"', buybacks: 'ul class="pledges"' };
+// The list's whole frame: up to the last </ul> before the pager (cards hold lists too).
+const noList = {
+  hangar: (html) =>
+    html.replace(/<ul class="list-items">[\s\S]*<\/ul>(?=\s*<div class="pager)/, ''),
+  buybacks: (html) => html.replace(/<ul class="pledges">[\s\S]*<\/ul>(?=\s*<div class="pager)/, ''),
+};
+const emptyFrame = (id) => (html) =>
+  noList[id](html).replace('<body>', `<body><${frame[id]}></ul>`);
+const realEmpty = {
+  hangar: [
+    [
+      'its list, with nothing in it',
+      () => '<html><body><ul class="list-items"></ul></body></html>',
+    ],
+    ['the saved page, its list emptied and no pager', (h) => noPager(emptyFrame('hangar')(h))],
+  ],
+  buybacks: [
+    ["RSI's no buy-backs sentence", () => EMPTY],
+    ['its list, with nothing in it', () => '<html><body><ul class="pledges"></ul></body></html>'],
+    ['the saved page, its list emptied and no pager', (h) => noPager(emptyFrame('buybacks')(h))],
+  ],
+};
+const oddPages = (id) => [
+  ['an error page', () => ERROR_PAGE],
+  ['a blank page', () => '<html><body></body></html>'],
+  [
+    'a challenge page',
+    () =>
+      '<html><head><title>Just a moment...</title></head><body><div id="cf"></div></body></html>',
+  ],
+  ['the saved page without its list', (h) => noList[id](h)],
+  ['the saved page without its list or pager', (h) => noPager(noList[id](h))],
+  ['its list emptied under a pager of 3 pages', (h) => emptyFrame(id)(h)],
+  ['the saved page with its cards removed', (h) => noCards[id](h)],
+  [
+    'its list holding something unreadable',
+    () =>
+      `<html><body><${frame[id]}><li><div class="row"><h3>New</h3></div></li></ul></body></html>`,
+  ],
+  ...(id === 'buybacks'
+    ? [['the no buy-backs sentence under a pager of 3 pages', (h) => noCards.buybacks(h) + EMPTY]]
+    : []),
+];
+
+test('the saved pages carry each list in its own frame, the parser rules say which', () => {
+  for (const id of ['hangar', 'buybacks']) {
+    const html = listOf3[id][0];
+    const doc = new JSDOM(html).window.document;
+    const rule = id === 'hangar' ? 'ul.list-items' : 'ul.pledges';
+    assert.equal(doc.querySelectorAll(rule).length, 1, `${id}: one list`);
+    assert.equal(P.emptyList(html, id), false, `${id}: a list with cards isn't empty`);
+    assert.equal(P.emptyList(noList[id](html), id), false, `${id}: no list isn't empty`);
+    assert.equal(P.emptyList(emptyFrame(id)(html), id), true, `${id}: its list emptied`);
+  }
+});
+
+for (const id of ['hangar', 'buybacks']) {
+  const seed = () => listOf3[id][0];
+  for (const [what, make] of realEmpty[id]) {
+    test(`${id}: page 1 is ${what}: a real empty list, saved as empty`, async () => {
+      const html = make(seed());
+      assert.deepEqual(parseOf[id](html), []);
+      global.fetch = async () => new Response(html);
+      for (const x of Object.keys(store)) delete store[x];
+      const r = await OH.scanSource(id);
+      assert.equal(r.ok, true, r.error);
+      assert.deepEqual(r.items, []);
+      assert.ok(store.db.sources[id].scannedAt > 1);
+      assert.deepEqual(store.db.sources[id].items, []);
+    });
+  }
+  for (const [what, make] of oddPages(id)) {
+    test(`${id}: page 1 is ${what}: an error, the previous scan kept whole`, async () => {
+      const whole = listOf3[id].flatMap((h) => parseOf[id](h));
+      const html = make(seed());
+      assert.deepEqual(parseOf[id](html), [], 'no cards read');
+      global.fetch = async () => new Response(html);
+      const details = Object.fromEntries(whole.map((b) => [String(b.id), { id: b.id }]));
+      const reset = () => {
+        for (const x of Object.keys(store)) delete store[x];
+        store.db = { sources: { [id]: { scannedAt: 1, items: whole } } };
+        if (id === 'buybacks') store.bbDetails = details;
+      };
+      const unchanged = () => {
+        assert.equal(store.db.sources[id].scannedAt, 1);
+        assert.equal(store.db.sources[id].items.length, whole.length);
+        assert.equal(store.pledgeArchive, undefined, 'nothing filed as gone');
+        if (id === 'buybacks')
+          assert.equal(Object.keys(store.bbDetails).length, whole.length, 'details kept');
+      };
+
+      reset();
+      const r = await OH.scanSource(id);
+      assert.equal(r.ok, false);
+      assert.match(r.error, /RSI sent back an empty page|couldn't read any|RSI changed/);
+      unchanged();
+
+      reset();
+      const auto = await OH.scanSource(id, null, { auto: true });
+      assert.equal(auto.ok, false);
+      assert.equal(auto.unfinished, true);
+      unchanged();
+
+      // A first scan saves nothing either.
+      for (const x of Object.keys(store)) delete store[x];
+      assert.equal((await OH.scanSource(id)).ok, false);
+      assert.equal(store.db?.sources?.[id]?.scannedAt ?? null, null);
+    });
+  }
+}

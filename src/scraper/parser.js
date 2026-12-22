@@ -900,6 +900,21 @@
     return out;
   };
 
+  // --- Is the list there, and empty? ------------------------------------------
+  // A hangar or buy-back page (HTML or a Document) → true when it has the list's own
+  // frame (RULES[kind].list, as on every saved page) and that frame holds nothing: RSI's
+  // list with no cards in it. A page without the frame (an error or challenge page, a
+  // page sent without its list) or with anything inside it is false, so a page the
+  // parser read no cards from is never taken for an empty list by mistake
+  // (src/lib.js scanHtmlSource).
+  ns.emptyList = function emptyList(payload, kind) {
+    const doc =
+      typeof payload === 'string' ? new DOMParser().parseFromString(payload, 'text/html') : payload;
+    const rule = kind === 'hangar' ? RULES.hangar.list : RULES.buybacks.list;
+    const frames = [...(doc?.querySelectorAll?.(rule) || [])];
+    return frames.length > 0 && frames.every((f) => f.children.length === 0);
+  };
+
   // --- What the parser didn't recognize --------------------------------------
   // One hangar or buy-back page (HTML or a Document) → { pledges, items, tags,
   // labels, hooks }, each a list of what the page shows outside the rules: a pledge
