@@ -1,8 +1,9 @@
 // Private-files guard: fails if a maintainer's private Claude files or secrets would land
-// in this public repo. Four kinds: a CLAUDE.local.md anywhere (each machine's gitignored
+// in this public repo. Five kinds: a CLAUDE.local.md anywhere (each machine's gitignored
 // import of the private rules), any file carrying a private marker line (the private rules
 // repo's, or the shared one the maintainer's other private repos put in every Markdown
-// file), a .env file (.env.example and the like are fine), and
+// file), a .env file (.env.example and the like are fine), a hangar download
+// (open-hangar-*.json or .csv: the pilot's handle and whole hangar), and
 // text shaped like a key or token. CI runs it on the checkout (.github/workflows/ci.yml);
 // the pre-commit hook runs it on what's staged (scripts/hooks/pre-commit).
 //
@@ -28,6 +29,8 @@ export const SECRET_SHAPES = [
 ];
 
 const ENV_FILE = /(^|\/)\.env(\.[^/]*)?$/i;
+// The extension's backup and the website's hangar download are named like this.
+const HANGAR_DOWNLOAD = /(^|\/)open-hangar-[^/]*\.(json|csv)$/i;
 const ENV_TEMPLATE = /\.(example|sample|template|dist)$/i;
 
 export function privateProblems(files, read) {
@@ -35,6 +38,12 @@ export function privateProblems(files, read) {
   for (const file of files) {
     if (ENV_FILE.test(file) && !ENV_TEMPLATE.test(file)) {
       problems.push(`${file}: .env files hold secrets and stay local (they're in .gitignore)`);
+      continue;
+    }
+    if (HANGAR_DOWNLOAD.test(file)) {
+      problems.push(
+        `${file}: a hangar download holds a pilot's handle and whole hangar and stays local (it's in .gitignore)`,
+      );
       continue;
     }
     if (/(^|\/)CLAUDE\.local\.md$/i.test(file)) {

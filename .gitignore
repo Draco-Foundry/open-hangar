@@ -20,6 +20,10 @@ CLAUDE.local.md
 /site/img/screens/
 /site/rates.json
 
+# a pilot's hangar download carries their RSI handle and whole hangar (private data)
+open-hangar-*.json
+open-hangar-*.csv
+
 # local scratch files (not for the repo)
 _dump/
 # the developer's build's own browser profiles (scripts/dev-run.mjs)

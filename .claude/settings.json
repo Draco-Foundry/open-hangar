@@ -48,7 +48,23 @@
       "PowerShell(git add -A *)",
       "PowerShell(git add --all *)",
       "PowerShell(git add . *)",
-      "mcp__plugin_github_github__pull_request_review_write"
+      "mcp__plugin_github_github__pull_request_review_write",
+      "Read(/.dev-profiles/**)",
+      "Read(**/open-hangar-*.json)",
+      "Read(**/open-hangar-*.csv)",
+      "Read(~/.config/google-chrome/**)",
+      "Read(~/.config/microsoft-edge/**)",
+      "Read(~/.mozilla/**)",
+      "Read(~/snap/firefox/**)",
+      "Read(~/.var/app/com.google.Chrome/**)",
+      "Read(~/.var/app/com.microsoft.Edge/**)",
+      "Read(~/.var/app/org.mozilla.firefox/**)",
+      "Read(~/Library/Application Support/Google/Chrome/**)",
+      "Read(~/Library/Application Support/Microsoft Edge/**)",
+      "Read(~/Library/Application Support/Firefox/**)",
+      "Read(~/AppData/Local/Google/Chrome/User Data/**)",
+      "Read(~/AppData/Local/Microsoft/Edge/User Data/**)",
+      "Read(~/AppData/Roaming/Mozilla/Firefox/**)"
     ]
   }
 }

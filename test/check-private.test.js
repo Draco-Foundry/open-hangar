@@ -42,6 +42,28 @@ test('.env files fail, templates pass', async () => {
   assert.deepEqual(privateProblems(['.env.example', 'docs/environment.md'], read), []);
 });
 
+test('hangar downloads fail, names that only look close pass', async () => {
+  const { privateProblems } = await lib();
+  const read = () => '{}';
+  const bad = [
+    'open-hangar-htf-pilot-2026-01-01.json',
+    'open-hangar-pilot-2026-01-01.csv',
+    'open-hangar-damaged-2026-01-01.json',
+    'notes/Open-Hangar-pilot.JSON',
+  ];
+  const problems = privateProblems(bad, read);
+  assert.equal(problems.length, bad.length);
+  assert.ok(problems.every((p) => /hangar download/.test(p)));
+  const ok = [
+    'open-hangar.json',
+    'open-hangar-notes.md',
+    'my-open-hangar-2026.json',
+    'open-hangar-server/package.json',
+    'schema/open-hangar-sync.schema.txt',
+  ];
+  assert.deepEqual(privateProblems(ok, read), []);
+});
+
 test('key-shaped text fails', async () => {
   const { privateProblems } = await lib();
   const keys = {
