@@ -150,7 +150,7 @@ rules aren't backfilled.
   ready PR without asking: not a draft, CI green, no plan file, no conflicts. Stacked PRs
   merge in their stated order. A PR that touches what openhangar.space publishes (site/,
   site-worker/, manifest.json, icons/icon.svg, src/assets/banner.svg,
-  docs/store-assets/screenshot-*, scripts/update-rates.mjs) is merged by the owner. An
+  docs/store-assets/screenshot-\*, scripts/update-rates.mjs) is merged by the owner. An
   extension release and a store upload still need the owner's yes each. `gh` is signed in
   as the owner, so an agent's approval would count as the owner's: approvals stay denied.
   Mark a PR ready before its last push: a push while it's still a draft leaves a skipped
@@ -179,7 +179,9 @@ rules aren't backfilled.
   session's context.
 
 `.claude/settings.json` denies the commands these rules forbid (releases, deploys, force
-pushes, approvals, broad `git add`), for Bash and PowerShell. A deny rule matches the
+pushes, approvals, broad `git add`), for Bash and PowerShell. It also denies reading
+browser profile folders (`.dev-profiles/` and the usual Chrome, Edge and Firefox ones) and
+`open-hangar-*.json` and `.csv` hangar downloads. A deny rule matches the
 command as typed, so it's a guard rail, not a lock: the rules above still apply to any
 other way of doing the same thing.
 
@@ -191,7 +193,8 @@ list only when it gets a test.
 - Never release (the deny list blocks the usual commands; no test).
 - Never push to `main` directly.
 - Never put private data in issues, PRs or commits (`.env` files and key shapes are
-  checked by `scripts/check-private.mjs`; other private data is not).
+  checked by `scripts/check-private.mjs`, and so are hangar downloads named
+  `open-hangar-*.json` or `.csv`; other private data is not).
 - Ask before adding a dependency (the one-lockfile part is tested).
 - One concern per PR, no refactoring of unrelated code.
 - Code and comments never mention plan files.
