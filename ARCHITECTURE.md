@@ -188,9 +188,12 @@ page itself: `dashboard.html` loads, in order, `scraper/parser.js`, `lib.js`,
    day of a complete scan by the same version (`meta.probe`), for hangars of 3+ pages;
    anything off or any hiccup means the normal full scan.
 5. **Tell empty from broken.** On page 1 with no items, `scanHtmlSource` checks, in
-   order: signed out (`looksLoggedOut()`), a genuinely empty list (`emptyMarker`), data
-   markers present but nothing parsed, meaning RSI changed their markup (`marker`), or
-   an empty page where HTML was expected (`requiresRender`).
+   order: signed out (`looksLoggedOut()`), RSI's empty-list sentence (`emptyMarker`),
+   data markers present but nothing parsed, meaning RSI changed their markup (`marker`),
+   then the list's own frame there with nothing in it (`emptyList`). Neither empty sign
+   counts when RSI's pager links a page after it. Anything else (an error or challenge
+   page, a page without its list) is an error and the last scan stays: a list is empty
+   only on RSI's own sign of it, never by elimination.
 6. **Save.** `saveSource()` writes `db.sources[id]` and stamps `db.owner` with the RSI
    account. All writes to the live database go through one queue (`exclusive()`),
    which re-reads storage right before writing, so two saves can't overwrite each
@@ -225,7 +228,7 @@ The source registry in `src/lib.js`. Each entry describes one paginated RSI page
 | `parse(html)`     | Turns one page into an array of normalized items                               |
 | `marker`          | Hangar only: if this is in the page but nothing parsed, the markup changed     |
 | `emptyMarker`     | Buy-backs only: RSI's "no pledges available" text, a real empty list           |
-| `requiresRender`  | Buy-backs only: an empty page is an error, not "no buy-backs"                  |
+| `emptyList(html)` | The list's own frame (`list` in the rules) there with nothing in it: empty     |
 | `meta(html)`      | Buy-backs only: reads buy-back tokens from page 1 into `sources.buybacks.meta` |
 
 The paths, page sizes, paging names and both markers come from the parser rules (below).

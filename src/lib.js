@@ -310,6 +310,8 @@
       // If this marker is present in a signed-in page but parsing yields nothing,
       // RSI changed their markup (vs. a genuinely empty hangar). See scanHtmlSource.
       marker: RULES.hangar.marker,
+      // RSI's list there with nothing in it: a genuinely empty hangar (scanHtmlSource).
+      emptyList: (html) => window.OpenHangar.emptyList?.(html, 'hangar'),
       // Rescans first check whether anything changed (#294). See unchangedSince.
       probe: true,
       parse: (html) => window.OpenHangar.parsePledges(html),
@@ -326,7 +328,7 @@
       // cards) — not the GraphQL frontend earlier notes feared. Selector mapping
       // derived from the MIT-licensed SC-Open/hangarlink-hangarexport extension.
       emptyMarker: RULES.buybacks.empty, // RSI's "you have no buy-backs" message
-      requiresRender: true, // if RSI ever serves a JS-only shell, report it (don't silently say "empty")
+      emptyList: (html) => window.OpenHangar.emptyList?.(html, 'buybacks'),
       parse: (html) => window.OpenHangar.parseBuybacks(html),
       pager: (html) => window.OpenHangar.parsePager?.(html),
       // Read once from page 1 and kept next to the items (db.sources.buybacks.meta).
@@ -1950,8 +1952,11 @@
               'You’re not signed in to RSI. Log in at robertsspaceindustries.com, then scan again.',
           };
         }
+        // RSI's pager linking a page after this one: the list has pages, so this one,
+        // with nothing on it, is never read as an empty list.
+        const more = (src.pager?.(html)?.max ?? 0) > 1;
         // A source can declare how an *intentionally* empty list reads.
-        if (src.emptyMarker && src.emptyMarker.test(html)) break; // legitimately empty
+        if (!more && src.emptyMarker?.test(html)) break; // legitimately empty
         const off = changed();
         if (off) return off;
         // Signed in but parsed nothing: if the page still carries the data markers,
@@ -1962,14 +1967,15 @@
             pageChanged: true,
           };
         }
-        // Sources that need server-rendered HTML but got none (e.g. a client-side
-        // SPA shell) say so, rather than silently reporting "empty".
-        if (src.requiresRender) {
-          return {
-            error: `Couldn't read ${src.label.toLowerCase()}: RSI sent back an empty page. Send your flight log to #bug-reports and we'll patch it.`,
-          };
-        }
-        break; // logged in, source is genuinely empty
+        // RSI's own list, there with nothing in it: signed in, and genuinely empty.
+        if (!more && src.emptyList?.(html)) break;
+        // No cards and no sign of an empty list (an error or challenge page, a page sent
+        // without its list, a client-side shell): never taken for an empty list, which
+        // would file every pledge as gone and drop cached buy-back details (#914). Nothing
+        // is saved, so the last scan stays.
+        return {
+          error: `Couldn't read ${src.label.toLowerCase()}: RSI sent back an empty page. Send your flight log to #bug-reports and we'll patch it.`,
+        };
       }
       // Signed out partway: the list would look shorter and complete. Never kept over
       // a saved scan (scanSource).
@@ -5717,6 +5723,10 @@
     const { items, unread } = read;
     // A page with lines and none of them read: RSI changed it. Stop, keep nothing.
     if (!items.length && unread) return { error: 'changed', msg: `${unread} lines unread` };
+    // A page RSI's own page count says is there, with no line at all on it (an error
+    // page, a log rendered empty): never taken for a page of nothing. Stop, keep nothing.
+    if (!items.length && page <= pagecount)
+      return { error: 'bad', msg: `nothing on page ${page} of ${pagecount}` };
     return { items, unread, pagecount };
   }
   let accountLogsInflight = null;

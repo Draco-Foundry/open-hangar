@@ -1,0 +1,1 @@
+- Fixed: When RSI sends the first page of your hangar or buy-backs without its list (an error page, for example), the scan now stops and keeps your last scan, instead of saving an empty list. A page of your Hangar Log with nothing on it does the same.

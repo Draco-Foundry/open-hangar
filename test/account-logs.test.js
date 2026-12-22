@@ -557,7 +557,50 @@ test("an empty log (no page or pagecount in RSI's answer) is a whole, empty read
   assert.equal(r.ok, true);
   assert.deepEqual(store.accountLogs.pledge.items, []);
   assert.equal(store.accountLogs.pledge.pages, 0);
+  assert.deepEqual(store.accountLogs.credit.items, []);
+  assert.equal(store.accountLogs.credit.pages, 0);
 });
+
+// A page RSI's page count says is there, with no line at all on it: an error page or a
+// log rendered empty, never a page of nothing.
+for (const [what, odd] of [
+  ['empty', ''],
+  ['an error page', '<h1>Something went wrong</h1>'],
+]) {
+  test(`the full history: page 2 of 3 is ${what}: stopped there, nothing kept`, async () => {
+    const pages = pagesOf(1, 75);
+    pages[1] = odd;
+    const rsi = fakeRsi({ pledge: pages, credit: [creditPage] });
+    await OH.wantAccountLogs(ME);
+    const r = await read(rsi.fetchFn);
+    assert.equal(r.ok, false);
+    assert.equal(r.parts.pledge.did, 'resume-later');
+    assert.equal(r.parts.pledge.error, 'bad');
+    assert.equal(r.parts.credit, undefined, 'the credit log waits too');
+    assert.equal(store.accountLogs, undefined, 'nothing half read is kept');
+    assert.equal(store.accountLogsLoad.next, 2, 'on from that page next time');
+  });
+
+  test(`the full history: page 1 of 1 is ${what}: stopped, never an empty log`, async () => {
+    const rsi = fakeRsi({ pledge: [odd], credit: [creditPage] });
+    await OH.wantAccountLogs(ME);
+    const r = await read(rsi.fetchFn);
+    assert.equal(r.parts.pledge.error, 'bad');
+    assert.equal(store.accountLogs, undefined);
+  });
+
+  test(`the day's read: page 1 is ${what}: stopped, the kept log as it was`, async () => {
+    const rsi = fakeRsi({ pledge: pagesOf(1, 30), credit: [creditPage] });
+    await OH.wantAccountLogs(ME);
+    await read(rsi.fetchFn);
+    const kept = JSON.stringify(store.accountLogs);
+    const day = fakeRsi({ pledge: [odd, ...pagesOf(1, 30).slice(1)], credit: [creditPage] });
+    const r = await read(day.fetchFn);
+    assert.equal(r.parts.pledge.did, 'daily');
+    assert.equal(r.parts.pledge.error, 'bad');
+    assert.equal(JSON.stringify(store.accountLogs), kept);
+  });
+}
 
 test("another account's logs are never read back", async () => {
   const rsi = fakeRsi({ pledge: pagesOf(1, 3), credit: [creditPage] });

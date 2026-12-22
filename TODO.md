@@ -43,8 +43,8 @@ parsed by `OpenHangar.parseBuybacks` (selectors: `article` → `h1`, `.image`,
 `.date-col`, `.items-col`, `.js-pledge-id`, reclaim link). The selector mapping was
 confirmed against the MIT-licensed `SC-Open/hangarlink-hangarexport` extension,
 which scrapes buy-backs the same way. The `scanHtmlSource` pipeline distinguishes a
-genuinely-empty list (RSI's "No pledges available") from a JS-only shell
-(`requiresRender`), so a future RSI change to a client-rendered page is reported
+genuinely-empty list (RSI's "No pledges available", or its list with nothing in it)
+from a JS-only shell, so a future RSI change to a client-rendered page is reported
 rather than silently empty.
 
 If RSI ever _does_ move this page to a JS-only render (the scan would then report
