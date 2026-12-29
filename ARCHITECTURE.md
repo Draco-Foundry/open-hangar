@@ -97,6 +97,11 @@ SKUs, 1 to 10 of each) in the RSI cart in one request, RSI's own `AddCartMultiIt
 on `/graphql` with the store page's csrf token, and answers `{ ok, count, added }`: RSI's
 count and the SKU ids it says it added, with `rsiSays` when it turned some down. Like the
 upgrade add, it's only ever a click on our page and never retried.
+In a build with the `cartGuard` flag (docs/FLAGS.md, "The Cart Guard"), each of our pages
+may write to the cart (`oh-add-upgrade`, `oh-add-items`) at most 3 times a minute and 20
+an hour, else `{ ok: false, error: 'cart-limit', retryAt }`, and an `oh-add-items` of
+more than one item waits for the pilot's Add on the basic page (`cart-declined` for Not
+Now or no answer in 2 minutes, `cart-confirming` while another list waits).
 
 Every message is checked before its handler runs (`OHPages.vet`): a plain object of at
 most 16 KB with a string `type` (else `bad request`), a type this page may ask in this

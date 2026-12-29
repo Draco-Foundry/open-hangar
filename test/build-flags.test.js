@@ -24,6 +24,7 @@ test('registry parses: every flag has a name, a one-line about and a default', a
     'autoScan',
     'autoScanRun',
     'bbdMissTransient',
+    'cartGuard',
     'connector',
     'firstRun',
     'localMode',
@@ -89,6 +90,7 @@ test('public store builds get the defaults; the beta its set; sync is on in both
     accountLogs: true,
     // A buy-back page RSI keeps failing waits like a 404: off until the owner turns it on.
     bbdMissTransient: false,
+    cartGuard: false,
     // First-run setup: off until its words are approved.
     firstRun: false,
     // The Upgraded filter: off until its words are approved.
@@ -149,6 +151,7 @@ test('writeFlags puts the values into a built copy, read back as OH.flags', asyn
     subStore: false,
     accountLogs: false,
     bbdMissTransient: false,
+    cartGuard: false,
     firstRun: false,
     upgradedFilter: false,
     rsiChangeNotice: false,
@@ -169,6 +172,7 @@ test('writeFlags puts the values into a built copy, read back as OH.flags', asyn
     subStore: false,
     accountLogs: false,
     bbdMissTransient: false,
+    cartGuard: false,
     firstRun: false,
     upgradedFilter: false,
     rsiChangeNotice: false,
@@ -336,6 +340,7 @@ test('pack: writes each build its values and cuts the code of flags that are off
     // names both reads (test/privacy-permissions.test.js).
     accountLogs: true,
     bbdMissTransient: false,
+    cartGuard: false,
     firstRun: false,
     upgradedFilter: false,
     rsiChangeNotice: false,
@@ -506,6 +511,23 @@ test('pack: writes each build its values and cuts the code of flags that are off
     assert.throws(
       () => pack(dir, ['--flag', 'autoScan=off']),
       /autoScanRun=on needs autoScan on \(it runs on the reminder\)/,
+    );
+    // The cart guard asks its yes on the connector's basic page: not without it.
+    assert.throws(
+      () =>
+        pack(dir, [
+          '--flag',
+          'connector=off',
+          '--flag',
+          'alerts=off',
+          '--flag',
+          'autoScan=off',
+          '--flag',
+          'autoScanRun=off',
+          '--flag',
+          'cartGuard=on',
+        ]),
+      /cartGuard=on needs the connector on/,
     );
     // Without both: their code cut from the worker (the reminder's alarm).
     pack(dir, ['--flag', 'autoScan=off', '--flag', 'autoScanRun=off']);

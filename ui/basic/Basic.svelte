@@ -4,7 +4,8 @@
   // (src/scan-host.js), so this page only opens when the extension needs a page that
   // stays open: Firefox's asks (its data card, Allow Access to RSI), Connect (#settings:
   // the sign-in window would close the popup), and a scan that can't run hidden, with
-  // its progress and report. No lists here: the hangar itself is on openhangar.space.
+  // its progress and report, and the cart guard's question (./CartConfirm.svelte). No
+  // lists here: the hangar itself is on openhangar.space.
   import { onMount } from 'svelte';
   import { t } from './copy.js';
   import {
@@ -22,6 +23,8 @@
   import SiteCard from './SiteCard.svelte';
   import FirefoxCard from './FirefoxCard.svelte';
   import Setup from './Setup.svelte';
+  import CartConfirm from './CartConfirm.svelte';
+  import { watchCart } from './cart-confirm.svelte.js';
   import { flag } from '../lib/flags.js';
 
   // Opened for openhangar.space (the popup's Connect, the background's asks).
@@ -32,12 +35,16 @@
   let setup = $state(forSetup());
   onMount(() => {
     start();
+    const unwatchCart = watchCart();
     const hash = () => {
       site = forSite();
       setup = forSetup();
     };
     addEventListener('hashchange', hash);
-    return () => removeEventListener('hashchange', hash);
+    return () => {
+      removeEventListener('hashchange', hash);
+      unwatchCart();
+    };
   });
   const handle = $derived(
     (hub.account?.loggedIn && (hub.account.displayname || hub.account.nickname)) ||
@@ -138,6 +145,8 @@
       </div>
     </div>
   {/if}
+
+  <CartConfirm />
 
   {#if hub.site.switchTo}
     <div class="bp-note" id="bp-switch" role="dialog" aria-labelledby="bp-switch-h">

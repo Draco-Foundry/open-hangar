@@ -235,6 +235,103 @@ siteHandlers['oh-add-upgrade'] = (m) =>
 // added: the SKU ids RSI says it added; the page compares them with what it sent.
 siteHandlers['oh-add-items'] = (m) => cartLane().addItemsToCart(m.items);
 
+// @flag-start cartGuard: a cart budget per page, and the pilot's yes for a list
+// A script on one of our pages could ask for cart adds again and again, refilling the
+// pilot's RSI cart and spending RSI's patience with their session; a click on our page
+// can't be proven from here (a message carries no user gesture). So, for each of our
+// pages (its origin), at most CART_PER_MINUTE cart writes a minute and CART_PER_HOUR an
+// hour: Add to RSI Cart's add and the Haul's. Past that the page hears
+//   { ok: false, error: 'cart-limit', retryAt }   (retryAt: when one is free again)
+// and RSI is asked nothing. Prices and options read the cart lane only, so they don't
+// count. The times are kept in session storage (cartBudget), so a restarted worker
+// keeps counting; they go when the browser closes.
+// A Haul of more than one item also waits for the pilot's yes on the extension's own
+// basic page, which no script on a web page can reach: the ask is kept in session
+// storage (cartConfirm: id, the page's address, the number of items and how many in
+// all), which content scripts can't read or write, the basic page shows it, and its
+// Add or Not Now writes the answer there. No answer in CART_CONFIRM_MS is a no.
+//   { ok: false, error: 'cart-declined' }    Not Now, or no answer in time (page closed)
+//   { ok: false, error: 'cart-confirming' }  another list is waiting for its yes
+// Only one list waits at a time, and a list counts against the budget when it's asked,
+// yes or no, so a page can't open the question more than the budget allows.
+const CART_PER_MINUTE = 3;
+const CART_PER_HOUR = 20;
+const CART_CONFIRM_MS = 2 * 60e3;
+const CART_CONFIRM_POLL = 500;
+let cartBudgetLane = Promise.resolve(); // one budget check at a time, so two can't both pass
+// → null when this origin may write to the cart now (and the write is counted), or the
+// time one is free again.
+function cartSpend(origin) {
+  const run = async () => {
+    const now = Date.now();
+    const { cartBudget: all } = await chrome.storage.session.get('cartBudget');
+    const book = all && typeof all === 'object' ? all : {};
+    const times = (Array.isArray(book[origin]) ? book[origin] : []).filter(
+      (t) => Number.isFinite(t) && now - t < 3600e3 && t <= now,
+    );
+    const lastMinute = times.filter((t) => now - t < 60e3);
+    if (lastMinute.length >= CART_PER_MINUTE) return lastMinute[0] + 60e3;
+    if (times.length >= CART_PER_HOUR) return times[0] + 3600e3;
+    times.push(now);
+    await chrome.storage.session.set({ cartBudget: { ...book, [origin]: times } });
+    return null;
+  };
+  const p = cartBudgetLane.then(run, run);
+  cartBudgetLane = p.catch(() => {});
+  return p;
+}
+const cartLimit = (retryAt) => ({ ok: false, error: 'cart-limit', retryAt });
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+// The pilot's yes on the basic page for this list. → true only for Add, in time.
+let cartAsking = false;
+async function cartConfirm(origin, items) {
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const ask = {
+    id,
+    site: new URL(origin).host,
+    count: items.length,
+    qty: items.reduce((n, i) => n + i.qty, 0),
+    at: now,
+    until: now + CART_CONFIRM_MS,
+  };
+  await chrome.storage.session.set({ cartConfirm: ask });
+  await dashboardTab(); // the basic page: its card shows any ask waiting, whatever its hash
+  // Asked again every half second until it's answered or runs out: each read also keeps
+  // this worker awake while it waits (a worker with nothing to do is stopped).
+  for (;;) {
+    const { cartConfirm: got } = await chrome.storage.session.get('cartConfirm');
+    if (!got || got.id !== id) return false;
+    if (got.answer === true || got.answer === false || !(Date.now() < got.until)) {
+      await chrome.storage.session.remove('cartConfirm');
+      return got.answer === true;
+    }
+    await sleepMs(CART_CONFIRM_POLL);
+  }
+}
+const addUpgrade = siteHandlers['oh-add-upgrade'];
+siteHandlers['oh-add-upgrade'] = async (m, origin) => {
+  const wait = await cartSpend(origin);
+  return wait ? cartLimit(wait) : addUpgrade(m, origin);
+};
+const addItems = siteHandlers['oh-add-items'];
+siteHandlers['oh-add-items'] = async (m, origin) => {
+  const many = Array.isArray(m.items) && m.items.length > 1;
+  if (many && cartAsking) return { ok: false, error: 'cart-confirming' };
+  const wait = await cartSpend(origin);
+  if (wait) return cartLimit(wait);
+  if (!many) return addItems(m, origin);
+  if (cartAsking) return { ok: false, error: 'cart-confirming' };
+  cartAsking = true;
+  try {
+    if (!(await cartConfirm(origin, m.items))) return { ok: false, error: 'cart-declined' };
+  } finally {
+    cartAsking = false;
+  }
+  return addItems(m, origin);
+};
+// @flag-end cartGuard
+
 // @sync-start: the `sync` build flag's code, in every store build (src/flags.js, #187)
 // Connect from the website (owner 2026-10-04; connect hardening, #669). The website's
 // Connect page (openhangar.space's /link) asks whether Open Hangar is installed here;

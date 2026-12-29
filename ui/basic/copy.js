@@ -88,6 +88,15 @@ const COPY = {
     'This browser is connected to {from}. Switching sends your hangar to {to} from now on.',
   'basic.switch-yes': 'Switch to {to}',
   'basic.switch-no': 'Stay with {from}',
+  // --- A Haul from our page asks for the RSI cart (the `cartGuard` flag, ./CartConfirm.svelte) ---
+  // DRAFT: needs the owner's OK word for word; the flag stays off until then. {site} is
+  // our page that asked (openhangar.space or app.openhangar.space), {count} the number
+  // of different items, {qty} how many in all.
+  'cart.title': 'Add {count} Items to Your RSI Cart?',
+  'cart.body': '{site} asked to put {count} store items in your RSI cart, {qty} in all.',
+  'cart.check': 'Nothing is bought. Only add them if you just pressed Add to RSI Cart there.',
+  'cart.yes': 'Add to RSI Cart',
+  'cart.no': 'Not Now',
   // --- Store alerts (the `alerts` flag; the popup's switch since 0.4.0) ---
   // --- Words that sat in the template, moved here word for word ---
   'basic.allow-rsi': 'Allow Access to RSI',
