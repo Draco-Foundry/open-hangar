@@ -1,0 +1,1 @@
+- Changed: Melt Value in the popup now leaves out pledges RSI won't let you melt (the ones with no Exchange button), so it shows what you could actually get back, the same as on openhangar.space.

@@ -4725,6 +4725,28 @@ try {
         'Edge B: the lifted panel, its hairline ring and the thin cobalt bar, 360 px, no sideways scroll',
       )
     : fail(`popup look: ${JSON.stringify(pop)}`);
+  // Melt Value leaves out the pledges RSI won't melt (owner, 2026-12-29, the website's
+  // rule: src/lib.js OH.meltUsd): the demo's starter pack is `meltable: false`, so the
+  // popup's figure is the other pledges' melt, below what they all list at.
+  const lockedMelt = await page.evaluate(async () => {
+    const { db } = await chrome.storage.local.get('db');
+    const items = db?.sources?.hangar?.items || [];
+    const usd = (p) => (Number.isFinite(p.value) && (p.currency || 'USD') === 'USD' ? p.value : 0);
+    const sum = (list) => Math.round(list.reduce((a, p) => a + usd(p), 0));
+    return {
+      shown: document.getElementById('pp-value')?.textContent,
+      melt: sum(items.filter((p) => p.meltable !== false)),
+      listed: sum(items),
+      locked: items.filter((p) => p.meltable === false && usd(p) > 0).length,
+    };
+  });
+  lockedMelt.locked > 0 &&
+  lockedMelt.melt < lockedMelt.listed &&
+  lockedMelt.shown === `$${lockedMelt.melt.toLocaleString('en-US')}`
+    ? ok(
+        `Melt Value leaves out ${lockedMelt.locked} pledge(s) RSI won't melt: ${lockedMelt.shown}, not $${lockedMelt.listed.toLocaleString('en-US')}`,
+      )
+    : fail(`melt without the unmeltable: ${JSON.stringify(lockedMelt)}`);
   // New Since Last Scan (the newSinceScan flag, off in every build for now): none while
   // it's off; on, what the demo's last scan found that the scan before didn't (its
   // referral reward: no melt value, so no price, both marks struck, the LTI chip), as the

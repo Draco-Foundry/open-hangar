@@ -363,6 +363,71 @@ test('meltValue: ships, CCUs and other at melt, adding up to the melt total', ()
   assert.equal(OH.snapshotValue(snap, v, null), 980);
 });
 
+// Melt Value leaves out the pledges RSI won't melt (owner, 2026-12-29: what a pilot could
+// actually get back, the website's rule): the scan's `meltable: false`, RSI showing no
+// Exchange button. Only an explicit false: a pledge scanned before the field was read
+// (no `meltable`) counts as before.
+const LOCKED_HANGAR = [
+  {
+    id: 's',
+    name: 'Package - Mustang Alpha Starter Pack',
+    value: 45,
+    meltable: false,
+    contents: [{ kind: 'Ship', label: 'Mustang Alpha' }],
+  },
+  {
+    id: 'a',
+    name: 'Standalone Ship - Carrack',
+    value: 500,
+    meltable: true,
+    contents: [{ kind: 'Ship', label: 'Carrack' }],
+  },
+  { id: 'c', name: 'Paint - Carrack Pathfinder', value: 12, contents: [] }, // older scan
+  { id: 'g', name: 'Hangar Decoration - Plush', value: 8, meltable: false, contents: [] },
+];
+
+test('meltUsd, totalValue and meltValue leave out only an explicit meltable: false', () => {
+  assert.equal(OH.meltUsd(LOCKED_HANGAR[0]), null);
+  assert.equal(OH.meltUsd(LOCKED_HANGAR[1]), 500);
+  assert.equal(OH.meltUsd(LOCKED_HANGAR[2]), 12); // no field: counts as before
+  assert.equal(OH.meltUsd({ id: 'u', value: 9000, currency: 'UEC' }), null);
+  assert.equal(OH.meltUsd(null), null);
+  assert.equal(OH.totalValue(LOCKED_HANGAR), 512);
+  const v = OH.meltValue(LOCKED_HANGAR, 0);
+  assert.equal(v.total, 512);
+  assert.equal(v.total, OH.totalValue(LOCKED_HANGAR));
+  assert.equal(v.ships, 500); // the starter pack's ship isn't in Ships either
+  assert.equal(v.other, 12);
+  assert.equal(v.locked, 2);
+  assert.equal(v.unpriced, 0); // left out, not "with no price"
+  assert.equal(v.byId.s, 0);
+  assert.equal(v.byId.g, 0);
+  // With store prices too: a pledge RSI won't melt adds nothing.
+  assert.equal(OH.accountValue(LOCKED_HANGAR, priceOf, 0).ships, 600);
+});
+
+// The popup's change since an earlier scan compares like with like: a scan snapshot keeps
+// only [id, name, melt], never `meltable`, but a pledge still owned is valued from today's
+// byId (0 when RSI won't melt it), so the first popup after this change shows no drop.
+test("Melt Value since an earlier scan: no false drop for a pledge RSI won't melt", async () => {
+  const { valueSince } = await import('../ui/popup/data.js');
+  const NOW = Date.UTC(2026, 11, 29, 12);
+  const DAY = 86400e3;
+  const v = OH.meltValue(LOCKED_HANGAR, 0);
+  const valueOf = (s) => OH.snapshotValue(s, v, null);
+  const row = (p) => [p.id, p.name, p.value];
+  // The same pledges a day ago, stored at their full listed value: no change.
+  const same = [{ at: NOW - DAY, items: LOCKED_HANGAR.map(row) }];
+  assert.equal(valueOf(same[0]), 512);
+  assert.equal(valueSince(same, v.total, valueOf, NOW), null);
+  // A real change still shows: a pledge melted since then counts what it had.
+  const melted = [{ at: NOW - DAY, items: [...LOCKED_HANGAR.map(row), ['z', 'Paint - Old', 20]] }];
+  assert.deepEqual(valueSince(melted, v.total, valueOf, NOW), { delta: -20, at: NOW - DAY });
+  // A new pledge RSI won't melt adds nothing: no change from it.
+  const before = [{ at: NOW - DAY, items: LOCKED_HANGAR.filter((p) => p.id !== 'g').map(row) }];
+  assert.equal(valueSince(before, v.total, valueOf, NOW), null);
+});
+
 test('accountValue counts the pledges with no price at all, and adds nothing for them', () => {
   const items = [
     {

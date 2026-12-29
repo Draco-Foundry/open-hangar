@@ -696,9 +696,10 @@ export function shortcutLabel(shortcut, mac) {
 //                           removed or changed pledges)
 //   { items, total, since } the pledges new in it, in the hangar's order; `total` their
 //                           melt value in dollars; `since` the snapshot compared with
-// `usdValue` is OH.usdValue (src/lib.js): a pledge priced in UEC adds nothing to `total`.
+// `usdValue` is OH.meltUsd (src/lib.js): a pledge priced in UEC, or one RSI won't melt
+// (`meltable: false`), adds nothing to `total`.
 // Stays the same until the next scan. Pure.
-export function newSinceScan(history, items, scannedAt, usdValue = globalThis.OH?.usdValue) {
+export function newSinceScan(history, items, scannedAt, usdValue = globalThis.OH?.meltUsd) {
   if (!Array.isArray(history) || !history.length || !Number.isFinite(scannedAt)) return null;
   const last = history[history.length - 1];
   const none = { items: [], total: 0, since: null };
