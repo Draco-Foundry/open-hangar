@@ -81,6 +81,10 @@ h1 {
   font-weight: 600;
   text-wrap: balance;
 }
+/* A second line under the pitch (the install note): close to it, not a block apart. */
+.tagline + .tagline {
+  margin-top: -20px;
+}
 
 /* Three cards side by side, or one per row on phones: never one left alone. */
 .installs {
