@@ -6630,6 +6630,10 @@
     { key: 'carrier', label: 'Carriers', re: /carrier/i },
     { key: 'passenger', label: 'Passengers', re: /passenger|touring|transport/i },
     { key: 'construction', label: 'Construction', re: /construction/i },
+    // Ground vehicles RSI's Ship Matrix gives these jobs (December 2026): the Greycat
+    // MFC ("Fabrication") and the MISC RAPTOR ("Cleaning").
+    { key: 'fabrication', label: 'Fabrication', re: /fabrication/i },
+    { key: 'cleaning', label: 'Cleaning', re: /cleaning/i },
     // Combat and everything else the wiki's roles ("foci") name, so every ship
     // lands somewhere. Labels follow the wiki's wording; nothing is invented.
     { key: 'fighter', label: 'Fighters', re: /fighter|interceptor/i },
