@@ -177,6 +177,14 @@
       about: 'The popup says when RSI changed a page and some details may be missing.',
       default: false,
     },
+    // A cart budget for our pages (Bridge Review 2026-10, F4; owner-approved 2026-11-17):
+    // each of our pages may write to the RSI cart at most 3 times a minute and 20 an
+    // hour, and a Haul of more than one item waits for the pilot's yes on the basic page
+    // (src/background.js). Off until the confirm's words are approved. Needs connector.
+    cartGuard: {
+      about: "Our pages' cart adds: a budget per page, and the pilot's yes for a list.",
+      default: false,
+    },
   };
 
   // Set per build by scripts/pack.mjs. Keep it empty here.

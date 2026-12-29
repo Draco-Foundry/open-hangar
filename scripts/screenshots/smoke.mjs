@@ -6933,6 +6933,25 @@ try {
   !slim.csv
     ? ok('the slim page: Scan and its one line; no lists, search, totals, CSV or settings')
     : fail(`basic page slim: ${JSON.stringify(slim)}`);
+  // The cart guard's question (the cartGuard flag, off in store builds and here): an ask
+  // waiting in session storage shows nothing while the flag is off.
+  await page.evaluate(async () => {
+    await chrome.storage.session.set({
+      cartConfirm: {
+        id: 'smoke',
+        site: 'openhangar.space',
+        count: 3,
+        qty: 4,
+        at: Date.now(),
+        until: Date.now() + 60e3,
+      },
+    });
+  });
+  await new Promise((r) => setTimeout(r, 100));
+  !(await page.$('#bp-cart'))
+    ? ok('cart guard off: no cart question, even with one waiting')
+    : fail('basic page: the cart question showed with cartGuard off');
+  await page.evaluate(() => chrome.storage.session.remove('cartConfirm'));
   // Opened for openhangar.space (#settings: the popup's Connect, the background's asks):
   // the openhangar.space card and nothing else of the old settings. The demo has no sync
   // site built in, so it's set here (a store build has production's).

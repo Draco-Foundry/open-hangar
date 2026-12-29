@@ -62,6 +62,7 @@ wishlist import and store alerts, and from 0.4.0 Auto Scan Daily):
 | `firstRun`         | A fresh install opens a setup page once (basic page #setup)      | off   | off  | no       |
 | `upgradedFilter`   | Inventory's Upgraded chip and the ship an upgraded pledge holds  | off   | off  | no       |
 | `rsiChangeNotice`  | The popup says when RSI changed a page (details may be missing)  | off   | off  | no       |
+| `cartGuard`        | Our pages' cart adds: a budget per page, a yes for a list        | off   | off  | no       |
 
 ## Adding or Retiring a Flag
 
@@ -234,6 +235,28 @@ clean. Got It hides it until a new kind of change shows up (local `rsiChangeSeen
 - A scan that stopped, failed or found the hangar unchanged leaves it as it was.
 
 Off in every build until its words are approved (a placeholder in `ui/popup/copy.js`).
+
+## The Cart Guard
+
+`cartGuard` limits what our own pages can do to the pilot's RSI cart over bridge v2
+(ARCHITECTURE.md, "Messages From Our Pages"). A script on one of our pages could
+otherwise ask for adds again and again, and the extension can't tell a click from a
+script: a message carries no user gesture.
+
+- **A budget per page:** each of our pages (its origin) gets at most 3 cart writes a
+  minute and 20 an hour: Add to RSI Cart's add (`oh-add-upgrade`) and the Haul's
+  (`oh-add-items`). Prices and options don't count. Past it the page hears
+  `{ ok: false, error: 'cart-limit', retryAt }` and RSI is asked nothing. The times are
+  kept in session storage (`cartBudget`), so a restarted worker keeps counting.
+- **A yes for a list:** a Haul of more than one item waits for the pilot's Add on the
+  basic page (`ui/basic/CartConfirm.svelte`), which names the page, the number of items
+  and how many in all. Not Now, closing the page or no answer in 2 minutes answers
+  `cart-declined`; a second list while one waits answers `cart-confirming`. The ask and
+  its answer are in session storage (`cartConfirm`), which content scripts can't reach.
+
+Its code is the `@flag-start cartGuard` block in `src/background.js` and the basic
+page's card (`flag('cartGuard')`). It needs the connector (`scripts/pack.mjs`). Off in
+every build until the card's words are approved (drafts in `ui/basic/copy.js`).
 
 ## How Builds Set Them
 

@@ -127,6 +127,8 @@ const connectorFlags = () =>
         (process.env.OH_DEMO_FIRST_RUN === '1' ? ',"firstRun":true' : '') +
         // OH_DEMO_RSI_CHANGE=1: the popup's RSI-changed notice (rsiChangeNotice), off in the store.
         (process.env.OH_DEMO_RSI_CHANGE === '1' ? ',"rsiChangeNotice":true' : '') +
+        // OH_DEMO_CART_GUARD=1: the basic page's cart question (cartGuard), off in the store.
+        (process.env.OH_DEMO_CART_GUARD === '1' ? ',"cartGuard":true' : '') +
         '};',
     );
 

@@ -158,6 +158,9 @@ if (FLAGS.autoScan && !FLAGS.alerts)
 // Auto Scan runs on the Daily Scan Reminder's alarm, and falls back to its notification.
 if (FLAGS.autoScanRun && !FLAGS.autoScan)
   throw new Error('--flag autoScanRun=on needs autoScan on (it runs on the reminder)');
+// The cart guard's yes for a list is asked on the connector's basic page.
+if (FLAGS.cartGuard && !FLAGS.connector)
+  throw new Error('--flag cartGuard=on needs the connector on (its yes is on the basic page)');
 // The connector's own pages (scripts/connector.mjs) and the hidden scan page's scripts
 // (scripts/scan-host.mjs). Without the flag they're left out of the build: nothing opens
 // them there.

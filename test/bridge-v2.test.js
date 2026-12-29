@@ -969,3 +969,113 @@ test('a buy-back upgrade: pledgeId reaches the price and the add, and only as a 
   // Options take no pledge.
   assert.deepEqual(await x.send({ ...VALID['oh-upgrade-options'], pledgeId: 5550001 }, APP), BAD);
 });
+
+// --- The cart guard (the cartGuard flag): a budget per page, a yes for a list --------
+const GUARD = { ...STORE_FLAGS, cartGuard: true };
+const ONE = { type: 'oh-add-items', items: [{ skuId: 19001, qty: 1 }] };
+// Wait until the background has put its question in session storage (it asks every
+// half second until it's answered).
+async function asked(x) {
+  for (let i = 0; i < 100 && !x.stores.session.cartConfirm; i++)
+    await new Promise((r) => setTimeout(r, 10));
+  return x.stores.session.cartConfirm;
+}
+
+test('cart guard: under the budget a page adds; past it the page is told why and RSI is asked nothing', async () => {
+  const x = load({ flags: GUARD });
+  for (let i = 0; i < 3; i++) assert.equal((await x.send(ONE, FRONT)).ok, true);
+  const t0 = Date.now();
+  const over = await x.send(ONE, FRONT);
+  assert.equal(over.ok, false);
+  assert.equal(over.error, 'cart-limit');
+  assert.ok(over.retryAt > t0 && over.retryAt <= Date.now() + 60e3, 'free again within a minute');
+  // Add to RSI Cart's add shares the budget; its prices and options don't spend it.
+  assert.equal((await x.send(VALID['oh-add-upgrade'], FRONT)).error, 'cart-limit');
+  assert.equal((await x.send(VALID['oh-upgrade-price'], FRONT)).ok, true);
+  assert.equal((await x.send(VALID['oh-upgrade-options'], FRONT)).ok, true);
+  assert.equal(x.cart.filter((c) => c[0] === 'items' || c[0] === 'add').length, 3);
+  // Each page has its own budget.
+  assert.equal((await x.send(VALID['oh-add-upgrade'], APP)).ok, true);
+});
+
+test('cart guard: 20 an hour, counted across a restarted worker', async () => {
+  const now = Date.now();
+  // 20 writes in the last hour, none in the last minute.
+  const times = Array.from({ length: 20 }, (_, i) => now - 50 * 60e3 + i * 60e3);
+  const x = load({ flags: GUARD, session: { cartBudget: { [FRONT]: times } } });
+  const over = await x.send(ONE, FRONT);
+  assert.equal(over.error, 'cart-limit');
+  assert.equal(over.retryAt, times[0] + 3600e3);
+  assert.equal(x.cart.length, 0);
+  // Older than an hour doesn't count.
+  const y = load({
+    flags: GUARD,
+    session: { cartBudget: { [FRONT]: times.map((t) => t - 3600e3) } },
+  });
+  assert.equal((await y.send(ONE, FRONT)).ok, true);
+});
+
+test('cart guard: a list of more than one item waits for the yes on the basic page', async () => {
+  const x = load({ flags: GUARD });
+  const answer = x.send(VALID['oh-add-items'], APP);
+  const ask = await asked(x);
+  assert.equal(ask.site, 'app.openhangar.space');
+  assert.equal(ask.count, 2);
+  assert.equal(ask.qty, 3);
+  assert.equal(x.opened.length, 1);
+  assert.equal(x.opened[0], BASIC);
+  assert.equal(x.cart.length, 0, 'nothing asked of RSI before the yes');
+  // A second list while the first waits.
+  assert.deepEqual(await x.send(VALID['oh-add-items'], FRONT), {
+    ok: false,
+    error: 'cart-confirming',
+  });
+  x.stores.session.cartConfirm = { ...ask, answer: true };
+  assert.deepEqual(await answer, { ok: true, count: 3, added: [19001, 19002] });
+  assert.deepEqual(JSON.parse(JSON.stringify(x.cart)), [['items', VALID['oh-add-items'].items]]);
+  assert.equal(x.stores.session.cartConfirm, undefined, 'the question is gone once answered');
+});
+
+test('cart guard: Not Now, no answer in time, or another ask in its place is a no', async () => {
+  const x = load({ flags: GUARD });
+  const DECLINED = { ok: false, error: 'cart-declined' };
+  let answer = x.send(VALID['oh-add-items'], APP);
+  let ask = await asked(x);
+  x.stores.session.cartConfirm = { ...ask, answer: false };
+  assert.deepEqual(await answer, DECLINED);
+  // Ran out (the basic page closed, say).
+  answer = x.send(VALID['oh-add-items'], APP);
+  ask = await asked(x);
+  x.stores.session.cartConfirm = { ...ask, until: Date.now() - 1 };
+  assert.deepEqual(await answer, DECLINED);
+  // An answer for another question doesn't count.
+  answer = x.send(VALID['oh-add-items'], APP);
+  ask = await asked(x);
+  x.stores.session.cartConfirm = { ...ask, id: 'someone-else', answer: true };
+  assert.deepEqual(await answer, DECLINED);
+  assert.equal(x.cart.length, 0);
+  // Each ask spent the budget, yes or no: the fourth is refused before it's asked.
+  delete x.stores.session.cartConfirm;
+  assert.equal((await x.send(VALID['oh-add-items'], APP)).error, 'cart-limit');
+  assert.equal(x.stores.session.cartConfirm, undefined);
+});
+
+test('cart guard: one item needs no yes, and a page that may not ask still hears unknown request', async () => {
+  const x = load({ flags: GUARD });
+  assert.equal((await x.send(ONE, FRONT)).ok, true);
+  assert.equal(x.opened.length, 0);
+  assert.equal(x.stores.session.cartConfirm, undefined);
+  // The hangar page has no Store: the same answer as a type that doesn't exist, and
+  // nothing counted for it.
+  assert.deepEqual(await x.send(VALID['oh-add-items'], HANGAR), UNKNOWN);
+  assert.deepEqual(await x.send({ type: 'oh-nope' }, HANGAR), UNKNOWN);
+  assert.equal(x.stores.session.cartBudget[HANGAR], undefined);
+});
+
+test('cart guard off (store builds): no budget and no question', async () => {
+  const x = load();
+  for (let i = 0; i < 5; i++) assert.equal((await x.send(VALID['oh-add-items'], FRONT)).ok, true);
+  assert.equal(x.opened.length, 0);
+  assert.deepEqual(x.stores.session, {});
+  assert.equal(STORE_FLAGS.cartGuard, false);
+});
