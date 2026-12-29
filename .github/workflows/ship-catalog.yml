@@ -114,7 +114,7 @@ jobs:
           SHA: ${{ steps.pr.outputs.sha }}
         run: |
           RUN_ID=
-          for i in $(seq 1 12); do
+          for _ in $(seq 1 12); do
             RUN_ID=$(gh run list --workflow ci.yml --branch bot/ship-catalog --event workflow_dispatch \
               --commit "$SHA" --limit 1 --json databaseId -q '.[0].databaseId')
             [ -n "$RUN_ID" ] && break
