@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": "2026-11-16",
+  "revision": "2026-12-29",
   "paging": {
     "page": "page",
     "size": "pagesize",
@@ -39,6 +39,12 @@
     "gift": ".js-gift, .js-gift-v2",
     "melt": ".js-reclaim",
     "upgraded": "h3.upgraded, span.upgraded, a.js-upgrade-log",
+    "gameLock": "a.entitlement-lock",
+    "gameLockLabel": ".entitlement-lock-label",
+    "gameLockGames": {
+      "sc": { "source": "\\b(sc|star citizen)\\b", "flags": "i" },
+      "sq42": { "source": "\\b(sq\\s?42|squadron 42)\\b", "flags": "i" }
+    },
     "date": ".date-col",
     "tag": ".availability",
     "label": "label, .js-label",

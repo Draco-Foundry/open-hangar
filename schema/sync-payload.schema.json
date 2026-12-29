@@ -473,6 +473,12 @@
           "description": "RSI marks the pledge upgraded: an upgrade is applied, its name is still what it was bought as, and its ship items are what it holds now. Absent in payloads from before it was read.",
           "type": "boolean"
         },
+        "gameAccess": {
+          "description": "RSI's game-access locks on the pledge (since the Game Library), one label per game as RSI wrote it (\"SC Game Access\", \"SQ42 Game Access\"): RSI won't melt or gift the pledge while it holds that game. Only on a locked pledge; absent on the rest and in payloads from before it was read.",
+          "type": "array",
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+        },
         "insurance": { "type": ["string", "null"] },
         "date": { "type": ["string", "null"] },
         "raw": { "type": ["object", "null"] }

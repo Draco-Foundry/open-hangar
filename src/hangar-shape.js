@@ -56,7 +56,9 @@
   //     4: 2026-11-01, a pledge priced in UEC or aUEC has currency 'UEC'.
   //     5: 2026-11-28, a pledge RSI marks upgraded has `upgraded`, and the Gift button's
   //        js-gift-v2 hook counts as Gift (giftable).
-  const PARSER_VERSION = 5;
+  //     6: 2026-12-29, a pledge carrying RSI's game-access locks has `gameAccess`, the
+  //        locks' labels.
+  const PARSER_VERSION = 6;
   const PARSER_KEY = 'scanParser';
 
   const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);

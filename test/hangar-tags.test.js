@@ -6,7 +6,8 @@
  * and pledges bought from October on. The fixtures are real captured markup with made-up
  * ids and names. The parser reads none of the tags, so a tagged card
  * reads exactly as it did, giftable and meltable still come from the rendered Gift and
- * Exchange actions, and a hangar scan over these pages is complete, not partial.
+ * Exchange actions, and a hangar scan over these pages is complete, not partial. The
+ * locks' labels are kept apart, as `gameAccess` (test/game-access.test.js).
  * Run: `npm test`.
  */
 
@@ -116,7 +117,8 @@ test('the primary Game Access pledge reads as neither giftable nor meltable', ()
     ],
   );
   assert.doesNotMatch(words(p), /game access/);
-  // The card does carry both locks (the fixture is the real markup).
+  // The card does carry both locks (the fixture is the real markup), read apart.
+  assert.deepEqual(p.gameAccess, ['SC Game Access', 'SQ42 Game Access']);
   const card = new JSDOM(LIBRARY).window.document.querySelector('.has-entitlement-lock');
   assert.deepEqual(
     [...card.querySelectorAll('.entitlement-lock-label')].map((l) => l.textContent),

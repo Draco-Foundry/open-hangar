@@ -232,6 +232,9 @@ const pledge = (i, n = 4) => ({
   kind: 'ship',
   giftable: true,
   meltable: true,
+  // RSI's game-access locks sit on the pledges that grant a game, one per game: at most
+  // a few pledges, at the parser's cap of 4 labels of 60 characters (src/scraper/parser.js).
+  ...(i < 2 ? { gameAccess: Array.from({ length: 4 }, (_, j) => `${j}`.padEnd(60, 'x')) } : {}),
   insurance: 'LTI',
   date: '2023-11-24',
   raw: { rawValue: '$350.00 USD' },

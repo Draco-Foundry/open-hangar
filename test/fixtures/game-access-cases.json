@@ -1,0 +1,65 @@
+{
+  "about": "Which game each of a pledge's game-access locks names, from RSI's lock labels as RSI shows them on the hangar card's title row (test/fixtures/game-library.html). The extension (src/scraper/parser.js OpenHangar.gameAccessGames, test/game-access.test.js) and the website (from a pinned copy) both read every case. want: each game once, in RSI's order: \"sc\" (Star Citizen), \"sq42\" (Squadron 42), or {\"unknown\": RSI's own words} for a label naming neither. [] for no locks.",
+  "cases": [
+    {
+      "why": "the Star Citizen lock",
+      "labels": ["SC Game Access"],
+      "want": ["sc"]
+    },
+    {
+      "why": "the Squadron 42 lock",
+      "labels": ["SQ42 Game Access"],
+      "want": ["sq42"]
+    },
+    {
+      "why": "a combo package holds both games, in RSI's order",
+      "labels": ["SC Game Access", "SQ42 Game Access"],
+      "want": ["sc", "sq42"]
+    },
+    {
+      "why": "RSI's order is kept",
+      "labels": ["SQ42 Game Access", "SC Game Access"],
+      "want": ["sq42", "sc"]
+    },
+    {
+      "why": "the games' full names",
+      "labels": ["Star Citizen Game Access", "Squadron 42 Game Access"],
+      "want": ["sc", "sq42"]
+    },
+    {
+      "why": "letter case and a space in SQ 42",
+      "labels": ["sc game access", "SQ 42 Game Access"],
+      "want": ["sc", "sq42"]
+    },
+    {
+      "why": "one label naming both games",
+      "labels": ["Star Citizen + Squadron 42 Game Access"],
+      "want": ["sc", "sq42"]
+    },
+    {
+      "why": "the same game twice counts once",
+      "labels": ["SC Game Access", "SC Game Access"],
+      "want": ["sc"]
+    },
+    {
+      "why": "a label naming neither game: RSI's words",
+      "labels": ["Arena Commander Game Access"],
+      "want": [{ "unknown": "Arena Commander Game Access" }]
+    },
+    {
+      "why": "a known game and an unknown one",
+      "labels": ["SC Game Access", "Theaters of War Access"],
+      "want": ["sc", { "unknown": "Theaters of War Access" }]
+    },
+    {
+      "why": "SC inside another word isn't Star Citizen",
+      "labels": ["Scout Access"],
+      "want": [{ "unknown": "Scout Access" }]
+    },
+    {
+      "why": "no locks",
+      "labels": [],
+      "want": []
+    }
+  ]
+}

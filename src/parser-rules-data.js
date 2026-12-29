@@ -107,6 +107,9 @@
             'gift',
             'melt',
             'upgraded',
+            'gameLock',
+            'gameLockLabel',
+            'gameLockGames',
             'date',
             'tag',
             'label',
@@ -187,6 +190,27 @@
               description:
                 "RSI's upgraded marks on a card (the title's class, the orange upgraded tag, the Upgrades button): an upgrade is applied to the pledge.",
               $ref: '#/$defs/selector',
+            },
+            gameLock: {
+              description:
+                "A game-access lock on the card's title row (since the Game Library, October 2026), one per game the pledge grants: RSI won't melt or gift the pledge while it holds that game.",
+              $ref: '#/$defs/selector',
+            },
+            gameLockLabel: {
+              description:
+                'A lock\'s label, as RSI writes it ("SC Game Access", "SQ42 Game Access"); the lock\'s own text when it has none.',
+              $ref: '#/$defs/selector',
+            },
+            gameLockGames: {
+              description:
+                "Which game a lock's label names. A label none of these match is kept as RSI wrote it (unknown).",
+              type: 'object',
+              required: ['sc', 'sq42'],
+              additionalProperties: false,
+              properties: {
+                sc: { description: 'Star Citizen.', $ref: '#/$defs/pattern' },
+                sq42: { description: 'Squadron 42.', $ref: '#/$defs/pattern' },
+              },
             },
             date: {
               description: 'The pledge date ("Created: December 08, 2016").',
@@ -1258,7 +1282,7 @@
     },
     rules: {
       format: 1,
-      revision: '2026-11-16',
+      revision: '2026-12-29',
       paging: {
         page: 'page',
         size: 'pagesize',
@@ -1294,6 +1318,12 @@
         gift: '.js-gift, .js-gift-v2',
         melt: '.js-reclaim',
         upgraded: 'h3.upgraded, span.upgraded, a.js-upgrade-log',
+        gameLock: 'a.entitlement-lock',
+        gameLockLabel: '.entitlement-lock-label',
+        gameLockGames: {
+          sc: { source: '\\b(sc|star citizen)\\b', flags: 'i' },
+          sq42: { source: '\\b(sq\\s?42|squadron 42)\\b', flags: 'i' },
+        },
         date: '.date-col',
         tag: '.availability',
         label: 'label, .js-label',
