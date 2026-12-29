@@ -115,8 +115,7 @@ const COPY = {
   // through Claude chat (Words, 2026-10-22).
   'popup.rsi-page-changed': 'RSI changed a page. Holding your last scan.',
   // RSI changed a page and the scan still read it (the rsiChangeNotice flag): some of it
-  // the parser didn't recognize. Its button is popup.got-it. PLACEHOLDER: Needs Words
-  // (Words DB), not approved.
+  // the parser didn't recognize. Its button is popup.got-it. Approved words (2026-11-28).
   // prettier-ignore
   'popup.rsi-changed-notice': 'RSI changed a page. Some details may be missing or off until we catch up.',
   // In the same spot (the bar, or under Scan with the scanBar flag off) after RSI didn't
@@ -161,8 +160,8 @@ const COPY = {
   // sale feed).
   'popup.wish-search-ships': 'Add a ship',
   // On a Wishlist row for a ship nobody can get from RSI anymore (the AMD package, in-game
-  // rewards, retired ships), where the price would be. PLACEHOLDER: Needs Words (Words
-  // DB), not approved.
+  // rewards, retired ships), where the price would be. Approved words (2026-11-01, the
+  // Words row popup.wish-tab-on-sale: "Not for Sale").
   'popup.wish-gone': 'Not for Sale',
   // Under the search box: what's typed is searched and nothing matched.
   'popup.wish-no-match': 'No matches.',
