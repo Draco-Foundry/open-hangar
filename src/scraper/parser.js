@@ -157,6 +157,9 @@
       return kind ? { ...c, kind, guessed: true } : c;
     });
     const containsShip = contents.some((c) => RULES.kinds.ship.test((c.kind || '').trim()));
+    const gameAccess = Array.isArray(raw.gameAccess)
+      ? raw.gameAccess.filter((l) => typeof l === 'string' && l)
+      : [];
 
     const ccu = ns.detectCCU(name);
     const isCCU = ccu != null;
@@ -210,6 +213,8 @@
       giftable: raw.giftable === true, // hangar showed a "Gift" action → transferable
       meltable: raw.meltable === true, // hangar showed an "Exchange" (melt) action
       upgraded: raw.upgraded === true, // RSI marks the card upgraded (an upgrade applied to it)
+      // RSI's game-access locks, as it labels them ("SC Game Access"); only on a locked card.
+      ...(gameAccess.length ? { gameAccess } : {}),
       insurance: ns.insuranceTerm(contents), // 'LTI' | '120M' | '6M' | … | null
       date: raw.date ?? null, // pledge (purchase) date, ISO 'YYYY-MM-DD', or null
       raw: raw.raw ?? null, // keep originals while reverse-engineering
@@ -310,6 +315,48 @@
     }));
   }
 
+  // Game access (since RSI's Game Library, October 2026). The pledge that grants a
+  // pilot's game gets a lock on its title row, one per game ("SC Game Access", "SQ42 Game
+  // Access", test/fixtures/game-library.html), and RSI won't melt or gift it while it
+  // holds that game. Each lock's label is kept as RSI wrote it, in RSI's order, a few at
+  // most and each short, so a page that went wrong can't grow the hangar; which game each
+  // names is ns.gameAccessGames. [] for a card with no lock.
+  const GAME_ACCESS_MAX = 4;
+  const GAME_LABEL_MAX = 60;
+  function readGameAccess(card) {
+    const out = [];
+    for (const lock of card.querySelectorAll(RULES.hangar.gameLock)) {
+      const el = lock.querySelector(RULES.hangar.gameLockLabel) || lock;
+      const label = (el.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, GAME_LABEL_MAX)
+        .trim();
+      if (label && !out.includes(label)) out.push(label);
+      if (out.length >= GAME_ACCESS_MAX) break;
+    }
+    return out;
+  }
+
+  // What a pledge's game-access labels mean: 'sc' (Star Citizen), 'sq42' (Squadron 42),
+  // or { unknown: RSI's words } for a label naming neither; each game once, in RSI's
+  // order. The website reads the same labels the same way (the shared cases,
+  // test/fixtures/game-access-cases.json). Pure.
+  ns.gameAccessGames = function gameAccessGames(labels) {
+    const out = [];
+    for (const l of Array.isArray(labels) ? labels : []) {
+      if (typeof l !== 'string' || !l.trim()) continue;
+      // One label can name both games ("Star Citizen + Squadron 42 Game Access").
+      const games = [];
+      if (RULES.hangar.gameLockGames.sc.test(l)) games.push('sc');
+      if (RULES.hangar.gameLockGames.sq42.test(l)) games.push('sq42');
+      for (const g of games) if (!out.includes(g)) out.push(g);
+      if (!games.length && !out.some((g) => g.unknown === l.trim()))
+        out.push({ unknown: l.trim() });
+    }
+    return out;
+  };
+
   // The card's hero thumbnail: prefer the contained Ship's art, then any item
   // with art, then any image on the card. CCUs/coupons often have none.
   function pickImage(card, contents) {
@@ -374,6 +421,7 @@
       // what the pledge was bought as; the Ship item is what it holds now. Any of the
       // three counts (RULES.hangar.upgraded), scoped to the card like Gift.
       const upgraded = !!card.querySelector(RULES.hangar.upgraded);
+      const gameAccess = readGameAccess(card);
       // Pledge date: the card's first `.date-col` (the selector HangarXPLOR has
       // relied on for years), e.g. "Created: December 08, 2016".
       const dateEl = card.querySelector(RULES.hangar.date);
@@ -390,6 +438,7 @@
           giftable,
           meltable,
           upgraded,
+          gameAccess,
           date,
           raw: { rawValue },
         }),
