@@ -3012,9 +3012,20 @@
     return Number.isFinite(n) ? `${Math.round(n).toLocaleString('en-US')} UEC` : '';
   };
 
-  // Sum the pledges' dollar values (OH.usdValue), skipping nulls and UEC.
+  // A pledge's melt for a Melt Value sum: its dollars (OH.usdValue), or null when RSI
+  // won't melt it. The scan marks that `meltable: false` (no Exchange button on the
+  // hangar page, src/scraper/parser.js), and it then adds nothing, as on the website's
+  // Melt Value (owner, 2026-12-29: what a pilot could actually get back). Only an
+  // explicit false leaves one out: a pledge scanned before the field was read counts as
+  // before. Every melt total reads a pledge through this rule (OH.noExchange). Pure.
+  OH.noExchange = (p) => !!p && p.meltable === false;
+  OH.meltUsd = function meltUsd(p) {
+    return OH.noExchange(p) ? null : OH.usdValue(p);
+  };
+
+  // Sum the pledges' melt (OH.meltUsd), skipping nulls, UEC and pledges RSI won't melt.
   OH.totalValue = function totalValue(items) {
-    return items.reduce((sum, p) => sum + (OH.usdValue(p) ?? 0), 0);
+    return items.reduce((sum, p) => sum + (OH.meltUsd(p) ?? 0), 0);
   };
 
   // --- Star Citizen game version (openhangar.space's game-status feed) -----------
@@ -3765,16 +3776,33 @@
   //         either ship is unpriced)
   //  other: paints, gear, add-ons, hangars, game packages, at melt value
   //  credit: Store Credit, dollars; shown on its own, never in the total (owner, 2026-10-31)
-  // Buy-backs, UEC and REC don't count. `byId[id]` is each pledge's share, so a
+  // Buy-backs, UEC, REC and pledges RSI won't melt don't count. `byId[id]` is each pledge's share, so a
   // history snapshot can be valued with exactly the same numbers.
   OH.accountValue = function accountValue(items, priceOf, credit, hv) {
     const v = hv || OH.hangarValue(items, priceOf);
-    const out = { ships: 0, ccus: 0, other: 0, credit: 0, total: 0, byId: {}, unpriced: 0 };
+    const out = {
+      ships: 0,
+      ccus: 0,
+      other: 0,
+      credit: 0,
+      total: 0,
+      byId: {},
+      unpriced: 0,
+      locked: 0,
+    };
     for (const p of items || []) {
       // Priced in UEC: in-game money, never dollars, so it adds nothing (and isn't
       // "with no price" either).
       if (OH.isUEC(p)) {
         out.byId[p.id] = 0;
+        continue;
+      }
+      // RSI won't melt it (OH.meltUsd): it adds nothing, isn't "with no price", and
+      // `locked` counts it. byId says 0, so a history snapshot that holds it values it at
+      // 0 too (OH.snapshotValue) and the change since that scan doesn't drop by it.
+      if (OH.noExchange(p)) {
+        out.byId[p.id] = 0;
+        out.locked++;
         continue;
       }
       const si = v.pledges[p.id];

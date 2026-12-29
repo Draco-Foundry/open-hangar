@@ -878,7 +878,8 @@ test('New Since Last Scan: by pledge id against the scan before, only for this s
     { id: 1, name: 'Old', value: 45 },
   ];
   const history = [snap(NOW - 2 * DAY, ['1']), snap(NOW, ['3', '4', '1'])];
-  // The page passes OH.usdValue (UEC left out: test/value.test.js); these are all dollars.
+  // The page passes OH.meltUsd (UEC and `meltable: false` left out: test/value.test.js);
+  // these are all dollars.
   const usd = (p) => (Number.isFinite(p.value) ? p.value : null);
   // Two new, in the hangar's order, their melt added up, compared with the scan before.
   assert.deepEqual(newSinceScan(history, items, NOW, usd), {

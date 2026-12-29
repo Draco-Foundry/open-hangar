@@ -101,10 +101,12 @@
   // website's title-only pledge card in its row shape: the picture, the name, then the
   // melt value with the G and M marks after it and the insurance chip at the right.
   // Three rows, and always the link to the website's New view while connected (owner,
-  // 2026-10-26: see more on openhangar.space); every row when there's no website.
+  // 2026-10-26: see more on openhangar.space); every row when there's no website. The
+  // total beside the heading is a melt sum (OH.meltUsd: a pledge RSI won't melt adds
+  // nothing); each row still shows what RSI lists it at, with its M mark, as the website.
   const NEW = flag('newSinceScan');
   const arrived = $derived(
-    NEW ? newSinceScan(db?.history, v.items, v.scannedAt, OH.usdValue) : null,
+    NEW ? newSinceScan(db?.history, v.items, v.scannedAt, OH.meltUsd) : null,
   );
   const newAll = $derived(arrived ? newViewUrl(v.myHangar) : null);
   const newRows = $derived(
