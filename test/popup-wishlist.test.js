@@ -912,6 +912,9 @@ test('unobtainable: every ship the lists give no price and no flight status is j
     'Skylark', // the flight-ready Skylark has this name too
     'Argo ATLS IKTI', // in the pledge store ($50, 2026-11-30); kept
     'Hyun', // Gatac's new ship, in the pledge store ($220, 2026-11-30); kept
+    // A MISC ground vehicle: not in RSI's Ship Matrix or store, and no sign it's an in-game
+    // reward (2026-12-29). Unclear, kept.
+    'MISC PELICAN',
   ]);
   const left = bundled
     .filter((s) => s.msrp == null && s.status == null && !unobtainable(s.name) && !keep.has(s.name))
