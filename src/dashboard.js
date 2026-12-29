@@ -1308,9 +1308,8 @@ const INV_GROUPS = [
       ['notMeltable', 'Not Meltable', (p) => p.meltable === false],
       ['giftable', 'Giftable', (p) => p.giftable === true],
       ['notGiftable', 'Not Giftable', (p) => p.giftable === false],
-      // The Upgraded chip (upgradedFilter): the pledges RSI marks upgraded. PLACEHOLDER:
-      // Needs Words (Words inv.status-upgraded); the website's approved word for the same
-      // mark (pledge-columns.mark.up) until the extension's is confirmed.
+      // The Upgraded chip (upgradedFilter): the pledges RSI marks upgraded. Its word is
+      // approved (Words inv.status-upgraded, 2026-11-28).
       ...(OH.flags.upgradedFilter ? [['upgraded', 'Upgraded', (p) => OH.isUpgraded(p)]] : []),
     ],
   },
@@ -1617,7 +1616,7 @@ const pledgeCard = (p) =>
 // it upgrades to (looked up by the card's picture); RSI's own art for it is a
 // generic upgrade picture, kept only as the fallback (rsiImage).
 // After an upgraded pledge's name on its card: the ship (or ships) it holds now.
-// PLACEHOLDER: Needs Words (Words inv.upgraded-now), not approved.
+// The words are approved (Words inv.upgraded-now, 2026-11-28).
 const UPGRADED_NOW = ', now {ships}';
 function upgradedNowText(p) {
   if (!OH.flags.upgradedFilter) return '';
