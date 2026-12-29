@@ -177,9 +177,14 @@ language comes back with its real translation.
 The store fields are plain text: paste it without the `>` quote marks and the `**` bold
 markers, with each paragraph and each • bullet on one line.
 
+The "Works in your browser" line (listing.no-install) came after that OK, in the owner's
+approved words.
+
 > **Your Star Citizen hangar, one click away.**
 >
 > Open Hangar reads your pledges, buy-backs, balances and referrals from RSI with the session you're already signed in with, and shows them in a popup and on openhangar.space. Free, with no paid features. No password, no account needed.
+>
+> Works in your browser, right on the RSI site. Nothing else to install.
 >
 > What you get:
 > • Scan: one click reads your hangar and buy-backs from RSI. It runs in the background, with no tab to open
@@ -220,6 +225,8 @@ characters carry the key points. Paste this as is (Chrome and Edge keep the plai
 **Your Star Citizen hangar, one click away.**
 
 Open Hangar reads your pledges, buy-backs, balances and referrals from RSI with the session you're already signed in with, and shows them in a popup and on [openhangar.space](https://openhangar.space). Free, with no paid features. No password, no account needed.
+
+Works in your browser, right on the RSI site. Nothing else to install.
 
 **What you get:**
 
