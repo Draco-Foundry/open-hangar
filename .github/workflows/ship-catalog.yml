@@ -6,8 +6,11 @@ name: Ship catalog
 # (main is protected, #193) and merges it by itself (owner, 2026-10-31: the site's
 # ship list lagged while the PR waited): PRs made with the workflow token don't start
 # CI, so the job starts CI on the branch with workflow_dispatch (one run a week; that
-# run reports the "test" check on the PR's head commit) and turns on squash
-# auto-merge. Only a PR that touches nothing but the catalog file is auto-merged.
+# run reports the "test" check on the PR's head commit), waits for that run and merges
+# (squash) once it passes. GitHub's auto-merge alone never fired for these PRs: a
+# workflow_dispatch run isn't tied to the PR, so its passing check doesn't wake
+# auto-merge (#896, #963, #967 waited for a hand merge, #972). Auto-merge stays on as a
+# fallback. Only a PR that touches nothing but the catalog file is merged by itself.
 # Needs Settings → Actions → General → "Allow GitHub Actions to create and approve
 # pull requests". Without it the branch is still pushed and the run says so.
 #
@@ -33,7 +36,7 @@ permissions:
 jobs:
   refresh:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -92,6 +95,7 @@ jobs:
             echo "::warning::The catalog PR changes more than the catalog file, so it won't merge by itself: $files"
             exit 0
           fi
+          SHA=$(git rev-parse HEAD)
           gh workflow run ci.yml --ref bot/ship-catalog
           if [ "$REMOVED" -gt 0 ]; then
             echo "::warning::$REMOVED ship name(s) left the catalog: the PR waits for a person (see its description)."
@@ -100,6 +104,28 @@ jobs:
             exit 0
           fi
           gh pr merge bot/ship-catalog --auto --squash
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      # Merge once the CI run started above passes. A failed or stuck run fails this step,
+      # so the issue below says so.
+      - name: Merge once CI passes
+        if: steps.pr.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          RUN_ID=
+          for i in $(seq 1 12); do
+            RUN_ID=$(gh run list --workflow ci.yml --branch bot/ship-catalog --event workflow_dispatch \
+              --commit "$SHA" --limit 1 --json databaseId -q '.[0].databaseId')
+            [ -n "$RUN_ID" ] && break
+            sleep 10
+          done
+          if [ -z "$RUN_ID" ]; then echo "::error::The CI run for $SHA never showed up."; exit 1; fi
+          timeout 15m gh run watch "$RUN_ID" --exit-status --interval 30 > /dev/null \
+            || { echo "::error::CI run $RUN_ID didn't pass in time: the PR waits."; exit 1; }
+          STATE=$(gh pr view bot/ship-catalog --json state -q .state)
+          if [ "$STATE" = MERGED ]; then echo "Auto-merge already merged it."; exit 0; fi
+          gh pr merge bot/ship-catalog --squash --match-head-commit "$SHA"
       # One open issue for a run that stopped or held, updated by each later run, so a
       # stuck catalog is seen. It names no player data: the catalog is public wiki data.
       - name: Say so when the refresh needs a look
