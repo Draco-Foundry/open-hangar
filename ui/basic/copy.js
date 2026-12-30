@@ -89,9 +89,10 @@ const COPY = {
   'basic.switch-yes': 'Switch to {to}',
   'basic.switch-no': 'Stay with {from}',
   // --- A Haul from our page asks for the RSI cart (the `cartGuard` flag, ./CartConfirm.svelte) ---
-  // DRAFT: needs the owner's OK word for word; the flag stays off until then. {site} is
-  // our page that asked (openhangar.space or app.openhangar.space), {count} the number
-  // of different items, {qty} how many in all.
+  // Approved word for word by the owner on 2026-12-30. The flag stays off until the
+  // website has its own words for the three new answers (cart-limit, cart-declined,
+  // cart-confirming). {site} is our page that asked (openhangar.space or
+  // app.openhangar.space), {count} the number of different items, {qty} how many in all.
   'cart.title': 'Add {count} Items to Your RSI Cart?',
   'cart.body': '{site} asked to put {count} store items in your RSI cart, {qty} in all.',
   'cart.check': 'Nothing is bought. Only add them if you just pressed Add to RSI Cart there.',
