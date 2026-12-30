@@ -180,7 +180,8 @@
     // A cart budget for our pages (Bridge Review 2026-10, F4; owner-approved 2026-11-17):
     // each of our pages may write to the RSI cart at most 3 times a minute and 20 an
     // hour, and a Haul of more than one item waits for the pilot's yes on the basic page
-    // (src/background.js). Off until the confirm's words are approved. Needs connector.
+    // (src/background.js). The confirm's words are approved; off until the website has
+    // words for cart-limit, cart-declined and cart-confirming. Needs connector.
     cartGuard: {
       about: "Our pages' cart adds: a budget per page, and the pilot's yes for a list.",
       default: false,

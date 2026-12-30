@@ -255,8 +255,11 @@ script: a message carries no user gesture.
   its answer are in session storage (`cartConfirm`), which content scripts can't reach.
 
 Its code is the `@flag-start cartGuard` block in `src/background.js` and the basic
-page's card (`flag('cartGuard')`). It needs the connector (`scripts/pack.mjs`). Off in
-every build until the card's words are approved (drafts in `ui/basic/copy.js`).
+page's card (`flag('cartGuard')`). It needs the connector (`scripts/pack.mjs`).
+
+The card's words (`ui/basic/copy.js`) were approved word for word by the owner on
+2026-12-30. The flag stays off in every build until the website has its own words for
+the three new answers (`cart-limit`, `cart-declined`, `cart-confirming`).
 
 ## How Builds Set Them
 
